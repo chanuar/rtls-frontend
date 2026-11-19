@@ -1,84 +1,24 @@
-# RTLS UWB — Frontend
+# RTLS floor plan
 
-Interfaz web de visualización para el sistema de seguimiento de empleados. Conecta con el backend FastAPI (`rtls-backend`) por REST y WebSocket.
+Pick a tag and follow it from the pharmacy counter to the stockroom. Then rewind the same trip to see where it stopped and where the radio signal went quiet. This is the React and TypeScript interface for an indoor real-time location system (RTLS).
 
-## Puesta en marcha
+![Demo replay on the pharmacy floor plan, with a tag route and its heatmap](https://raw.githubusercontent.com/chanuar/chanuar.com/055908eed1b36fd0ca0ede29ff6248e6c6220b9d/public/projects/rtls.jpg)
 
-Requisitos: **Node 24.21.0 LTS** y **npm 11.19.0**.
+## Take the demo for a walk
 
-```bash
+Use Node 24.21.0 and npm 11.19.0. Copy `.env.example` to `.env`, set `VITE_DEMO=true`, then run:
+
+```sh
 npm ci
-npm run dev          # http://localhost:5173
+npm run dev
 ```
 
-Por defecto apunta a `http://localhost:8000`. Para otro backend, copia `.env.example` a `.env` y ajusta `VITE_API_URL`.
+Open [the local floor plan](http://localhost:5173). The amber **DEMO** badge means all three tags and six anchors are simulated in the browser. The controls are in Spanish.
 
-**Modo demo:** solo se activa con `VITE_DEMO=true` en `.env` (reiniciar Vite después de cambiarlo). Muestra el badge ámbar DEMO y empleados simulados. Por defecto se conecta al backend y reintenta si no está disponible; un fallo de conexión nunca activa datos simulados.
+1. **Plano** shows each tag's latest position. Select one to see its trail. A faded marker tells you how long ago its signal was last seen.
+2. **Reproducción** lets you pick a period and load it with **Cargar jornada**. Scrub through the route or turn on the heatmap to see which half-metre cells collected the most samples. Gaps longer than ten seconds stay visible in the replay.
+3. **Diagnóstico** shows how many anchors contributed and how closely the measured distances fit the estimated position. Open **Ficha del tag** for a summary of that tag's activity and signal coverage.
 
-## Funcionalidades
+## Connect the positioning engine
 
-Tras 10 segundos sin medidas válidas o al desconectarse, el tag permanece en
-su última posición conocida, gris y con anillo discontinuo, sin pulsación y con
-la antigüedad visible. No se inventa movimiento ni se cuenta como posición
-reciente; al recibir una medida válida vuelve a actualizarse. Los anchors se actualizan cada 5 segundos y al reconectar; un cambio de
-coordenadas borra las posiciones y estelas del sistema anterior.
-
-Los resultados históricos pertenecen al tag y periodo solicitados. Cambiar la
-selección oculta esos resultados y descarta respuestas pendientes anteriores.
-El replay deja huecos cuando hay más de 10 segundos sin medidas, en lugar de
-inventar el recorrido. Distancia, replay y coincidencias excluyen saltos por
-encima de 3 m/s más 0,4 m de tolerancia; es una heurística para personas andando.
-Las coincidencias usan intervalos solapados con medidas próximas en la misma
-zona, y no afirman comparar contra un patrón habitual del empleado.
-
-Comprobaciones locales (sin backend ni nuevas dependencias):
-
-```bash
-npm test
-npm run build
-```
-
-- **En vivo:** plano SVG con posiciones por WebSocket (reconexión automática), estelas de movimiento con desvanecimiento, anillo de calidad por tag (verde/ámbar/rojo según el residuo RMS de la trilateración), zona actual y últimas coordenadas del empleado seleccionado.
-- **Reproducción:** carga la trayectoria de un empleado en un periodo, la reproduce con interpolación suave (×1, ×4, ×16, ×60), scrubber temporal, y calcula estadísticas: distancia recorrida, paradas (≥30 s quieto) y tiempo por zona.
-- **Mapa de calor:** capa superpuesta generada desde el endpoint `/heatmap` (rejilla de 0,5 m), con escala cian → rojo.
-- **Análisis:** resume las muestras y el tiempo observado de cada tag y aplica reglas locales para señalar permanencias largas, coincidencias entre empleados, pérdidas de señal (≥15 min) y poco movimiento registrado. Las reglas requieren más de 10 muestras por tag; permanencias, al menos 30 min observados, y poco movimiento, al menos 2 h. No utiliza IA ni un endpoint `/insights`, no compara con un historial habitual y no evalúa el rendimiento laboral.
-- **Diagnóstico de señal:** selecciona un tag para consultar su última posición y frecuencia reciente. «Cargar jornada» muestra el RMS medio/máximo, anchors utilizados, frecuencia media y huecos mayores de 10 s entre muestras del periodo. La frecuencia incluye esos huecos; los datos ausentes se indican como «Sin datos». El RMS describe el ajuste, no la precisión física, y el número de anchors no indica la salud individual de las placas.
-- **Ficha del tag:** reúne identidad, estado del catálogo, última posición, actividad y cobertura observada del periodo. Comparte el tag, periodo e histórico cargado con Plano y Diagnóstico; permite abrir el recorrido existente o volver al plano en vivo. Es una vista de consulta: no edita el catálogo. La cobertura es el tiempo de intervalos válidos dividido por el periodo solicitado, sin contar huecos ni saltos descartados.
-- **Selector de periodo:** controles nativos de fecha y hora local, desde/hasta, con presets (Hoy, Ayer, 7 días). Las consultas se envían en UTC; los periodos incompletos o invertidos no se pueden cargar.
-- **Plano de la farmacia:** planta aproximada de 28 × 5,86 m con las zonas configuradas: atención al público, rebotica, oficina y almacén, más el perímetro y la entrada. Zonas definidas en metros en `src/config.ts` — afinar límites al medir con cinta métrica. Eje X = profundidad desde la fachada; eje Y = anchura.
-
-## Estructura principal
-
-```
-src/
-├── App.tsx                 Composición, navegación y conexión
-├── config.ts               URLs, zonas de la farmacia, colores, umbrales de calidad
-├── types.ts                Tipos compartidos (espejo de la API)
-├── store.ts                Zustand: estado en vivo, WebSocket con reconexión, demo explícita
-├── lib/
-│   ├── api.ts              Cliente REST
-│   ├── trajectory.ts       Análisis: distancia, paradas, tiempo por zona, interpolación
-│   ├── insights.ts         Reglas locales de análisis
-│   └── demo.ts             Simulador cliente para el modo demo
-└── components/
-    ├── Workspace.tsx       Seguimiento, filtros y carga del histórico/mapa de calor
-    ├── TrackingView.tsx    Estado en vivo, selección y vistas del plano
-    ├── FloorPlan.tsx       Plano SVG: rejilla, zonas, anchors, tags, estelas, heatmap, replay
-    ├── Replay.tsx          Hook de reproducción + barra de transporte
-    ├── Stats.tsx           Detalle en vivo y estadísticas del histórico
-    └── Insights.tsx        Consulta y presentación del análisis
-```
-
-## Decisiones técnicas
-
-- **SVG:** representa las coordenadas locales en metros y permite seleccionar tags con ratón o teclado. El rendimiento depende de la cantidad y frecuencia de las muestras y debe medirse con el histórico y dispositivo utilizados.
-- **Escala:** «Ajustar plano» muestra el conjunto; «Ver detalle» usa 64 px/m y permite desplazarse con barras o flechas del teclado. Las etiquetas y la selección mantienen un tamaño legible. La farmacia usa la geometría de `src/config.ts`; el área de prueba calcula sus límites desde `/anchors`.
-- **Heatmap como rectángulos SVG:** las celdas de 0,5 m llegan agregadas del backend y usan las mismas coordenadas que el plano. Cuentan muestras, no tiempo de ocupación; la intensidad se normaliza al máximo de cada respuesta.
-- **Sin librería de mapas ni de gráficas:** cero dependencias pesadas; solo React, Zustand y Tailwind 4.
-
-## Pendiente / ideas
-
-- Autenticación y roles (imprescindible antes de producción — RGPD).
-- Plano real de la farmacia como SVG de fondo (exportado de un CAD o dibujado sobre foto).
-- Comparativa entre empleados y agregados diarios/semanales (Recharts).
-- Alertas configurables (p. ej. zona restringida, tag sin señal).
+Set `VITE_DEMO=false` and restart Vite. The app connects to the [RTLS backend](https://github.com/chanuar/rtls-backend) at `http://localhost:8000` by default. Set `VITE_API_URL` to use another host. Live positions arrive over WebSocket. Recorded routes and heatmaps come from the REST API.
