@@ -33,12 +33,6 @@ const PHARMACY_ZONES: Zone[] = [
 
 export const ZONES: Zone[] = TEST_LAYOUT ? [] : PHARMACY_ZONES
 
-export const DEMO_HOME_ZONES: Record<string, string> = {
-  T1: 'atencion',
-  T2: 'almacen',
-  T3: 'rebotica',
-}
-
 export const TAG_COLORS = ['var(--tag-1)', 'var(--tag-2)', 'var(--tag-3)', 'var(--tag-4)', 'var(--tag-5)', 'var(--tag-6)']
 
 export function tagColor(tagId: string, tagIds: string[]): string {

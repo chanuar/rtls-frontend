@@ -1,6 +1,6 @@
-import { DEMO_HOME_ZONES, FLOOR, ZONES } from '../config'
+import { zoneAt } from '../config'
 import type { Anchor, HeatBin, LivePosition, Sample, TagInfo } from '../types'
-import type { Zone } from '../types'
+import { demoDayWalk, firstIndexAtOrAfter, nextDay, startOfLocalDay } from './demoWalk'
 
 export const DEMO_ANCHORS: Anchor[] = [
   { id: 'A1', x: 0.5, y: 0.5, z: 3, description: 'Fachada, izq.' },
@@ -17,91 +17,52 @@ export const DEMO_TAGS: TagInfo[] = [
   { id: 'T3', employee: 'Ana P.', active: true },
 ]
 
-function rand(a: number, b: number): number {
-  return a + Math.random() * (b - a)
-}
-
-function randIn(zone: Zone | undefined): { x: number; y: number } {
-  if (!zone) return { x: rand(0.8, FLOOR.depth - 0.8), y: rand(0.6, FLOOR.width - 0.6) }
-  return { x: rand(zone.x + 0.3, zone.x + zone.w - 0.3), y: rand(zone.y + 0.3, zone.y + zone.h - 0.3) }
-}
-
-interface Walker {
-  x: number
-  y: number
-  tx: number
-  ty: number
-  speed: number
-  home?: Zone
-  stickiness: number
-}
-
-function makeWalker(tagId: string): Walker {
-  const home = ZONES.find((z) => z.id === DEMO_HOME_ZONES[tagId])
-  const p = randIn(home)
-  const t = randIn(home)
-  return { x: p.x, y: p.y, tx: t.x, ty: t.y, speed: rand(0.6, 1.1), home, stickiness: 0.7 }
-}
-
-function newTarget(w: Walker): void {
-  const useHome = w.home && Math.random() < w.stickiness
-  const t = randIn(useHome ? w.home : undefined)
-  w.tx = t.x
-  w.ty = t.y
-}
-
-function stepWalker(w: Walker, dt: number): void {
-  const dx = w.tx - w.x
-  const dy = w.ty - w.y
-  const dist = Math.hypot(dx, dy)
-  if (dist < 0.25) {
-    if (Math.random() < 0.2) newTarget(w)
-    return
-  }
-  const step = Math.min(w.speed * dt, dist)
-  w.x += (dx / dist) * step
-  w.y += (dy / dist) * step
-}
+const LIVE_TICK_MS = 1000
+const LONG_GAP_TAG = 'T3'
+const LONG_GAP_MS = 20 * 60 * 1000
+const FALLBACK_GAP_MS = 3 * 60 * 1000
+const GAP_SEARCH_FROM = 0.4
 
 export function startDemoLive(onPosition: (p: LivePosition) => void): () => void {
-  const walkers = new Map(DEMO_TAGS.map((t) => [t.id, makeWalker(t.id)]))
+  const lastEmitted = new Map<string, number>()
   const id = window.setInterval(() => {
-    for (const [tag, w] of walkers) {
-      stepWalker(w, 1)
-      onPosition({
-        tag,
-        ts: new Date().toISOString(),
-        x: +(w.x + rand(-0.04, 0.04)).toFixed(3),
-        y: +(w.y + rand(-0.04, 0.04)).toFixed(3),
-        quality: +rand(0.03, 0.35).toFixed(3),
-        n_anchors: Math.random() < 0.85 ? 6 : 4,
-      })
+    const now = Date.now()
+    for (const { id: tag } of DEMO_TAGS) {
+      const walk = demoDayWalk(tag, startOfLocalDay(new Date(now)))
+      const index = firstIndexAtOrAfter(walk.times, now + 1) - 1
+      if (index < 0 || walk.times[index] <= (lastEmitted.get(tag) ?? -Infinity)) continue
+      lastEmitted.set(tag, walk.times[index])
+      onPosition({ tag, ...walk.samples[index] })
     }
-  }, 1000)
+  }, LIVE_TICK_MS)
   return () => window.clearInterval(id)
 }
 
-// T3 includes a deliberate signal gap to exercise gap detection.
 export function demoTrajectory(tagId: string, start: Date, end: Date): Sample[] {
-  const w = makeWalker(tagId)
-  const out: Sample[] = []
-  const stepS = 5
   const t0 = start.getTime()
   const t1 = end.getTime()
-  const gapStart = t0 + (t1 - t0) * 0.45
-  const gapEnd = gapStart + 20 * 60 * 1000
-  for (let t = t0; t <= t1; t += stepS * 1000) {
-    stepWalker(w, stepS)
-    if (tagId === 'T3' && t >= gapStart && t <= gapEnd) continue
-    out.push({
-      ts: new Date(t).toISOString(),
-      x: +(w.x + rand(-0.05, 0.05)).toFixed(3),
-      y: +(w.y + rand(-0.05, 0.05)).toFixed(3),
-      quality: +rand(0.03, 0.4).toFixed(3),
-      n_anchors: 6,
-    })
+  const samples: Sample[] = []
+  const times: number[] = []
+  for (let day = startOfLocalDay(start); day.getTime() <= t1; day = nextDay(day)) {
+    const walk = demoDayWalk(tagId, day)
+    const from = firstIndexAtOrAfter(walk.times, t0)
+    const to = firstIndexAtOrAfter(walk.times, t1 + 1)
+    samples.push(...walk.samples.slice(from, to))
+    times.push(...walk.times.slice(from, to))
   }
-  return out
+  const [gapStart, gapEnd] = signalGap(tagId, samples, times, t0, t1)
+  return samples.filter((_, i) => times[i] < gapStart || times[i] > gapEnd)
+}
+
+function signalGap(tagId: string, samples: Sample[], times: number[], t0: number, t1: number): [number, number] {
+  const fixedStart = t0 + (t1 - t0) * 0.45
+  if (tagId === LONG_GAP_TAG) return [fixedStart, fixedStart + LONG_GAP_MS]
+  const inAlmacen = (s: Sample) => zoneAt(s.x, s.y)?.id === 'almacen'
+  const first = samples.findIndex((s, i) => times[i] >= t0 + (t1 - t0) * GAP_SEARCH_FROM && inAlmacen(s))
+  if (first === -1) return [fixedStart, fixedStart + Math.min(FALLBACK_GAP_MS, (t1 - t0) * 0.1)]
+  let last = first
+  while (last + 1 < samples.length && inAlmacen(samples[last + 1])) last++
+  return [times[first], times[last]]
 }
 
 export function demoHeatmap(samples: Sample[], cell: number): HeatBin[] {
