@@ -5,13 +5,14 @@ import type { Sample } from '../types'
 const CHUNK_SAMPLES = 256
 interface Chunk { start: number; path: string; offsets: number[] }
 
-const ReplayChunk = memo(function ReplayChunk({ chunk, index }: { chunk: Chunk; index: number }) {
+const ReplayChunk = memo(function ReplayChunk({ chunk, index, overHeat }: { chunk: Chunk; index: number; overHeat: boolean }) {
   return <path d={chunk.path.slice(0, chunk.offsets[index - chunk.start] ?? 0)} fill="none"
-    stroke="var(--map-played)" strokeWidth={3} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+    stroke="var(--map-played)" strokeWidth={overHeat ? 1.5 : 3} strokeOpacity={overHeat ? 0.6 : undefined}
+    vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
 })
 
-export function ReplayPath({ samples, time, minX, maxY, scale }: {
-  samples: Sample[]; time: number; minX: number; maxY: number; scale: number
+export function ReplayPath({ samples, time, minX, maxY, scale, overHeat = false }: {
+  samples: Sample[]; time: number; minX: number; maxY: number; scale: number; overHeat?: boolean
 }) {
   const geometry = useMemo(() => {
     const chunks: Chunk[] = []
@@ -30,11 +31,11 @@ export function ReplayPath({ samples, time, minX, maxY, scale }: {
   }, [samples, minX, maxY, scale])
   const index = sampleIndexAt(samples, time, geometry.timestamps)
   return <>
-    {geometry.chunks.map(chunk => <path key={chunk.start} d={chunk.path} fill="none"
+    {!overHeat && geometry.chunks.map(chunk => <path key={chunk.start} d={chunk.path} fill="none"
       stroke="var(--map-background)" strokeWidth={7} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />)}
     {geometry.chunks.map(chunk => <path key={chunk.start} d={chunk.path} fill="none"
       stroke="var(--map-path)" strokeWidth={2} strokeDasharray="5 5" vectorEffect="non-scaling-stroke" />)}
-    {geometry.chunks.map(chunk => <ReplayChunk key={chunk.start} chunk={chunk}
+    {geometry.chunks.map(chunk => <ReplayChunk key={chunk.start} chunk={chunk} overHeat={overHeat}
       index={Math.max(chunk.start - 1, Math.min(index, chunk.start + chunk.offsets.length - 1))} />)}
   </>
 }

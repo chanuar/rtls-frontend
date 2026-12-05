@@ -244,7 +244,7 @@ export function FloorPlan(p: Props) {
 
       {p.mode === 'replay' && p.replayPath && p.replayPath.length > 1 && (
         <ReplayPath samples={p.replayPath} time={p.replayTime ?? 0}
-          minX={bounds.minX} maxY={bounds.minY + bounds.h} scale={SCALE} />
+          minX={bounds.minX} maxY={bounds.minY + bounds.h} scale={SCALE} overHeat={!!p.heat?.bins.length} />
       )}
 
       {p.anchors.map((a) => (
