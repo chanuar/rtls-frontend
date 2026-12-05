@@ -216,8 +216,10 @@ for (const theme of ['light', 'dark']) {
     const cells = page.locator('svg rect').filter({ has: page.locator('title', { hasText: /en esta celda/ }) })
     await expect(cells).toHaveCount(5)
     const fills = await cells.evaluateAll(nodes => nodes.map(node => ({ fill: getComputedStyle(node).fill,
-      opacity: getComputedStyle(node).opacity, stroke: getComputedStyle(node).stroke })))
-    expect(fills.every(cell => cell.opacity === '1' && cell.stroke !== 'none')).toBe(true)
+      opacity: getComputedStyle(node).opacity })))
+    expect(fills.every(cell => cell.opacity === '1')).toBe(true)
+    await expect(page.locator('svg .heat-outline')).toHaveCount(1)
+    expect(await page.locator('svg .heat-outline').evaluate(node => getComputedStyle(node).stroke)).not.toBe('none')
     const gradient = await page.locator('.heat-scale').evaluate(node => getComputedStyle(node).backgroundImage)
     expect(gradient).toContain(fills[0].fill)
     expect(gradient).toContain(fills[4].fill)

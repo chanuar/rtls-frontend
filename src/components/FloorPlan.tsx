@@ -2,7 +2,7 @@ import { memo, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } 
 import { ENTRANCE, FLOOR, TEST_LAYOUT, ZONES, qualityLevel, tagColor } from '../config'
 import type { Anchor, HeatBin, LivePosition, Sample } from '../types'
 import { isContinuous } from '../lib/trajectory'
-import { heatColor, maxHeatCount } from '../lib/heatmap'
+import { heatColor, sqrtHeatFraction, heatOutlineSegments, maxHeatCount } from '../lib/heatmap'
 import { ReplayPath } from './ReplayPath'
 
 const SCALE = 64 // px por metro
@@ -132,6 +132,13 @@ export function FloorPlan(p: Props) {
     [p.heat],
   )
 
+  const heatEdges = useMemo(() => {
+    if (!p.heat) return ''
+    const cell = p.heat.cell
+    return heatOutlineSegments(p.heat.bins).map(([x0, y0, x1, y1]) =>
+      `M ${(x0 * cell - bounds.minX) * SCALE} ${(bounds.minY + bounds.h - y0 * cell) * SCALE} L ${(x1 * cell - bounds.minX) * SCALE} ${(bounds.minY + bounds.h - y1 * cell) * SCALE}`).join(' ')
+  }, [p.heat, bounds])
+
   const trailsToDraw = p.mode === 'live' ? p.trails : {}
 
   return (
@@ -220,7 +227,7 @@ export function FloorPlan(p: Props) {
       </g>}
 
       {p.heat?.bins.map((b) => {
-        const t = b.count / maxHeat
+        const t = sqrtHeatFraction(b.count, maxHeat)
         return (
           <rect
             key={`${b.cx},${b.cy}`}
@@ -229,13 +236,11 @@ export function FloorPlan(p: Props) {
             width={p.heat!.cell * SCALE}
             height={p.heat!.cell * SCALE}
             fill={heatColor(t)}
-            stroke="var(--heat-edge)"
-            strokeWidth={1}
-            vectorEffect="non-scaling-stroke"
-            rx={2}
           ><title>{`${b.count.toLocaleString('es-ES')} ${b.count === 1 ? 'muestra' : 'muestras'} en esta celda`}</title></rect>
         )
       })}
+      {heatEdges && <path className="heat-outline" d={heatEdges} fill="none" stroke="var(--heat-edge)" strokeWidth={1}
+        strokeLinecap="square" vectorEffect="non-scaling-stroke" pointerEvents="none" aria-hidden="true" />}
 
       {p.mode === 'replay' && p.replayPath && p.replayPath.length > 1 && (
         <ReplayPath samples={p.replayPath} time={p.replayTime ?? 0}

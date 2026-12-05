@@ -33,9 +33,9 @@
   --tag-4: light-dark(#a12e60, #ffa2c6);
   --tag-5: light-dark(#006a77, #69d9e4);
   --tag-6: light-dark(#526171, #b1bccb);
-  --heat-low: light-dark(#fef3c7, #423322);
-  --heat-high: light-dark(#b45309, #fbbf24);
-  --heat-edge: light-dark(#94600e, #c89a4a);
+  --heat-low: light-dark(#e8effc, #1c2b45);
+  --heat-high: light-dark(#5a84e4, #7aa3ff);
+  --heat-edge: light-dark(#4f74c9, #4d70bd);
 }
 :root[data-theme='light'] { color-scheme: light; }
 :root[data-theme='dark'] { color-scheme: dark; }

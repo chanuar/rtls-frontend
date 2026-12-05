@@ -10,3 +10,12 @@ test('heatmap scale handles absent, empty and large sets of cells without changi
   assert.equal(bins[0].count, 1)
   assert.equal(maxHeatCount({ cell: 0.5, bins: [bins[0]] }), 1)
 })
+
+test('heatmap colour scale and outline keep counts and occupied cells exact', () => {
+  const { sqrtHeatFraction, heatOutlineSegments } = require('./load.cjs').load('src/lib/heatmap.ts')
+  assert.equal(sqrtHeatFraction(0, 0), 0)
+  assert.equal(sqrtHeatFraction(25, 100), 0.5)
+  assert.equal(sqrtHeatFraction(100, 100), 1)
+  assert.equal(heatOutlineSegments([{ cx: 0, cy: 0, count: 1 }]).length, 4)
+  assert.equal(heatOutlineSegments([{ cx: 0, cy: 0, count: 1 }, { cx: 1, cy: 0, count: 9 }]).length, 6)
+})
