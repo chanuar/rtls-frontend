@@ -20,7 +20,7 @@
   color-scheme: light dark;
   --on-accent: light-dark(#ffffff, #12161d);
   --map-background: light-dark(#ffffff, #151c25);
-  --map-grid: light-dark(#e5eaf0, #2c394a);
+  --map-grid: light-dark(#edf0f4, #222c38);
   --map-wall: light-dark(#526171, #b0bfd0);
   --map-zone: light-dark(#f3f5f8, #1e2834);
   --map-zone-hover: light-dark(#e8edf5, #2c3b4e);

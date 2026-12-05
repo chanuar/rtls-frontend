@@ -177,7 +177,6 @@ export function FloorPlan(p: Props) {
             fontSize={12 * uiScale}
             textAnchor="middle"
             transform={`rotate(-90 ${X(-0.35)} ${Y((ENTRANCE.y0 + ENTRANCE.y1) / 2)})`}
-            style={{ textTransform: 'uppercase', letterSpacing: '0.12em' }}
           >
             Entrada
           </text>}
@@ -195,10 +194,8 @@ export function FloorPlan(p: Props) {
             y={Y(z.y + z.h)}
             width={z.w * SCALE}
             height={z.h * SCALE}
-            rx={6}
             fill={hoverZone === z.id ? 'var(--map-zone-hover)' : 'var(--map-zone)'}
             stroke={hoverZone === z.id ? 'var(--color-accent)' : 'var(--map-zone-line)'}
-            strokeDasharray="5 4"
           />
           <title>{`${z.name} · ${(z.w * z.h).toFixed(1)} m²`}</title>
         </g>
@@ -294,7 +291,6 @@ export function FloorPlan(p: Props) {
           y={Y(z.y + z.h) + 18 * uiScale}
           fill={hoverZone === z.id ? 'var(--color-accent)' : 'var(--color-muted)'}
           fontSize={13 * uiScale}
-          style={{ textTransform: 'uppercase', letterSpacing: '0.06em' }}
         >
           {z.name}
         </text>
