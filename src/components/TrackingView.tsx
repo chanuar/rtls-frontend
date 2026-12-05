@@ -133,8 +133,8 @@ export function HistoryOverview({ tag, period, sampleCount, durationS }: {
   </div>
 }
 
-function MapCard({ mode, loading, heat, children, emptyState }: {
-  mode: Mode; loading: boolean; heat: Heatmap | null; children: ReactNode; emptyState?: ReactNode
+function MapCard({ mode, loading, heat, children, emptyState, player }: {
+  mode: Mode; loading: boolean; heat: Heatmap | null; children: ReactNode; emptyState?: ReactNode; player?: ReactNode
 }) {
   const [detail, setDetail] = useState(false)
   const stage = useRef<HTMLDivElement>(null)
@@ -146,19 +146,22 @@ function MapCard({ mode, loading, heat, children, emptyState }: {
   }
   useLayoutEffect(() => { if (detail) centerSelection() }, [detail])
   return <div className="map-card" aria-busy={loading}>
-    <div className="map-heading"><div><span className="map-indicator" /> <h3>{TEST_LAYOUT ? 'Plano de prueba' : 'Plano de la farmacia'}</h3></div>
-      <span>{mode === 'live' ? 'Seguimiento en vivo' : 'Reproducción'}{heat ? ' · mapa de calor' : ''}</span>
+    <div className="map-heading">
+      <div><h3>{TEST_LAYOUT ? 'Plano de prueba' : 'Plano de la farmacia'}</h3>
+        <span className="map-mode">{mode === 'live' ? 'Seguimiento en vivo' : 'Reproducción'}{heat ? ' · mapa de calor' : ''}</span>
+      </div>
+      <div className="map-toolbar" role="group" aria-label="Vista del plano">
+        <button type="button" aria-pressed={!detail} onClick={() => setDetail(false)}>Ajustar plano</button>
+        <button type="button" aria-pressed={detail} onClick={() => setDetail(true)}>Ver detalle</button>
+        {mode === 'live' && <button type="button" disabled={!canCenter} onClick={centerSelection}>Centrar tag</button>}
+      </div>
     </div>
-    <div className="map-toolbar" role="group" aria-label="Vista del plano">
-      <button type="button" aria-pressed={!detail} onClick={() => setDetail(false)}>Ajustar plano</button>
-      <button type="button" aria-pressed={detail} onClick={() => setDetail(true)}>Ver detalle</button>
-      {mode === 'live' && <button type="button" disabled={!canCenter} onClick={centerSelection}>Centrar tag</button>}
-    </div>
-    <p id={hint} className="map-hint">{detail ? 'Detalle · desplázate por el plano con las barras o las flechas del teclado.' : 'Abre «Ver detalle» para leer las zonas.'}</p>
+    <p id={hint} className="sr-only">{detail ? 'Detalle · desplázate por el plano con las barras o las flechas del teclado.' : 'Abre «Ver detalle» para leer las zonas.'}</p>
     <div ref={stage} className="map-stage" data-view={detail ? 'detail' : 'fit'} role="region" aria-label="Plano desplazable" aria-describedby={hint} tabIndex={0}>
       {children}
+      {!TEST_LAYOUT && <p className="map-dimensions">Entrada a la izquierda · {FLOOR.depth.toLocaleString('es-ES')} m de fondo × {FLOOR.width.toLocaleString('es-ES')} m de ancho</p>}
     </div>
-    {!TEST_LAYOUT && <p className="map-dimensions">Entrada a la izquierda · {FLOOR.depth.toLocaleString('es-ES')} m de fondo × {FLOOR.width.toLocaleString('es-ES')} m de ancho</p>}
+    {player}
     {emptyState}
     <div className="map-legend"><span><i className="legend-anchor" /> Anchor fijo</span><span><i className="legend-tag" /> Tag móvil</span><span><i className="legend-stale" /> Sin actualizar</span><span className="legend-scale">Cuadrícula · 1 m</span>
       {mode === 'replay' && <><span><i className="legend-played" /> Reproducido</span><span><i className="legend-pending" /> Pendiente</span></>}
@@ -196,15 +199,10 @@ export function ReplayMap({ active, samples, loading, heat, emptyMessage }: {
   const anchors = useStore(s => s.anchors)
   const replay = useReplay(samples, active)
   if (!active) return null
-  return <>
-    <MapCard mode="replay" loading={loading} heat={heat}>
-      <FloorPlan anchors={anchors} live={{}} trails={{}} tagIds={[]} selectedTag={null} onSelect={() => {}}
-        mode="replay" replayPath={samples} replayMarker={replay.marker} replayTime={replay.cursor} heat={heat} />
-    </MapCard>
-    {samples.length > 1 ? <ReplayBar replay={replay} /> : (
-      <div role="status" className="border-t border-line px-5 py-3 text-[13px] text-muted">
-        {emptyMessage}
-      </div>
-    )}
-  </>
+  return <MapCard mode="replay" loading={loading} heat={heat} player={samples.length > 1 ? <ReplayBar replay={replay} /> : (
+    <div role="status" className="map-message"><span>{emptyMessage}</span></div>
+  )}>
+    <FloorPlan anchors={anchors} live={{}} trails={{}} tagIds={[]} selectedTag={null} onSelect={() => {}}
+      mode="replay" replayPath={samples} replayMarker={replay.marker} replayTime={replay.cursor} heat={heat} />
+  </MapCard>
 }
