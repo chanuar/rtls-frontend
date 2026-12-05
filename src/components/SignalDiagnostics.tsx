@@ -34,7 +34,7 @@ export function SignalDiagnostics({ tag, period, history }: {
   const gaps = useMemo(() => signal.gaps.slice(-TABLE_LIMIT).reverse(), [signal])
   return <section className="analysis-content" aria-label="Diagnóstico de señal">
     <div className="workspace-title"><div>
-      <p className="eyebrow">INSTRUMENTACIÓN · SEÑAL</p>
+      <p className="eyebrow">Instrumentación · Señal</p>
       <h2 tabIndex={-1}>Diagnóstico de señal</h2>
       <p>Estado y calidad de las posiciones de {tag?.employee?.trim() || tag?.id || 'tu tag seleccionado'}.</p>
     </div></div>

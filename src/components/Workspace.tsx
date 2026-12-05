@@ -60,7 +60,7 @@ export function Workspace({ page, onNavigate }: { page: Page; onNavigate: (page:
           <TagList page={page} />
 
           <section>
-            <p className="mb-2 text-[13px] uppercase tracking-widest text-muted">Periodo</p>
+            <p className="section-label">Periodo</p>
             <PeriodPicker value={period} onChange={setPeriod} />
             {page !== 'insights' && (
               <>
@@ -79,7 +79,7 @@ export function Workspace({ page, onNavigate }: { page: Page; onNavigate: (page:
           {page === 'plan' && (
             <>
               <section>
-                <p className="mb-2 text-[13px] uppercase tracking-widest text-muted">Capas</p>
+                <p className="section-label">Capas</p>
                 <label className="flex min-h-8 cursor-pointer items-center gap-2 text-[13px]">
                   <input
                     type="checkbox"
@@ -97,7 +97,7 @@ export function Workspace({ page, onNavigate }: { page: Page; onNavigate: (page:
               </section>
 
               <section className="detail-card">
-                <p className="mb-2 text-[13px] uppercase tracking-widest text-muted">
+                <p className="section-label">
                   {mode === 'live' ? `Estado de ${selectedTag ?? '—'}` : 'Estadísticas de la jornada'}
                 </p>
                 {mode === 'live' ? <SelectedLiveInfo /> : <ReplayStats stats={stats} emptyMessage={historyMessage} />}
@@ -116,7 +116,7 @@ export function Workspace({ page, onNavigate }: { page: Page; onNavigate: (page:
           {page === 'plan' ? (
             <>
               <div className="workspace-title">
-                <div><p className="eyebrow">{mode === 'live' ? 'LOCALIZACIÓN · EN VIVO' : 'LOCALIZACIÓN · HISTÓRICO'}</p>
+                <div><p className="eyebrow">{mode === 'live' ? 'Localización · En vivo' : 'Localización · Histórico'}</p>
                   <h2 ref={title} tabIndex={-1}>{mode === 'live' ? 'Posiciones actuales' : 'Recorrido del periodo'}</h2>
                   <p className="workspace-description">{mode === 'live' ? 'Consulta los tags y su última posición válida.' : 'Selecciona un tag y carga el periodo que quieras explorar.'}</p>
                 </div>

@@ -57,7 +57,7 @@ export function TagList({ page }: { page: Page }) {
   const tagIds = useMemo(() => tags.map(t => t.id), [tags])
   return (
           <section>
-            <p className="mb-2 text-[13px] uppercase tracking-widest text-muted">
+            <p className="section-label">
               {page === 'insights' ? 'Tags analizados' : 'Seleccionar tag'}
             </p>
             <div className="flex flex-col gap-1">

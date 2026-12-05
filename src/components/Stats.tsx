@@ -34,7 +34,7 @@ export function ReplayStats({ stats, emptyMessage }: { stats: TrajectoryStats | 
         <Stat label="Tiempo" value={fmtDuration(stats.durationS)} />
       </div>
       <div>
-        <p className="mb-1.5 text-[13px] uppercase tracking-widest text-muted">Tiempo por zona</p>
+        <p className="section-label">Tiempo por zona</p>
         <div className="flex flex-col gap-1.5">
           {stats.perZoneS.map((z) => (
             <div key={z.zone}>

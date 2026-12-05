@@ -77,7 +77,8 @@ input[type='time'] { min-width: 0; }
 .sidebar-content { display: flex; flex-direction: column; gap: 20px; padding-top: 16px; }
 .filter-summary { min-height: 40px; padding-block: 8px; cursor: pointer; font-size: 14px; font-weight: 600; }
 .filter-summary span { float: right; color: var(--color-muted); font: 13px var(--font-mono); padding: 2px 0 2px 8px; }
-.eyebrow { font: 600 12px var(--font-mono); letter-spacing: .12em; color: var(--color-accent); }
+.eyebrow { font-size: 13px; font-weight: 500; color: var(--color-muted); }
+.section-label { margin-bottom: 8px; font-size: 13px; font-weight: 600; color: var(--color-fg); }
 .sidebar section > p:first-child { font-size: 13px; font-weight: 600; }
 .empty-note { padding: 16px; border: 1px dashed var(--color-line-2); border-radius: 6px; color: var(--color-muted); font-size: 13px; line-height: 1.7; }
 .tag-status { font-size: 13px; white-space: nowrap; }

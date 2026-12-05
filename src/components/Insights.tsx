@@ -67,7 +67,7 @@ export function InsightsPage({ status, tags, tagIds, period }: Props) {
     <section className="analysis-content" aria-label="Análisis del periodo">
         <div className="workspace-title">
           <div>
-            <p className="eyebrow">LOCALIZACIÓN · ANÁLISIS</p>
+            <p className="eyebrow">Localización · Análisis</p>
             <h2 tabIndex={-1}>Resumen del periodo</h2>
             <p className="mt-0.5 text-[13px] text-muted">
               Patrones detectados en los movimientos del periodo seleccionado:{' '}
@@ -143,11 +143,11 @@ export function InsightsPage({ status, tags, tagIds, period }: Props) {
             >
               <div className="mb-1 flex items-center gap-2">
                 <span
-                  className={`rounded px-1.5 py-0.5 font-mono text-[13px] tracking-widest ${
+                  className={`rounded px-1.5 py-0.5 text-[13px] font-medium ${
                     ins.severity === 'warn' ? 'bg-warn/15 text-warn' : 'bg-accent/12 text-accent'
                   }`}
                 >
-                  {ins.severity === 'warn' ? 'AVISO' : 'PATRÓN'}
+                  {ins.severity === 'warn' ? 'Aviso' : 'Patrón'}
                 </span>
                 {ins.zone && (
                   <span className="rounded bg-panel-2 px-1.5 py-0.5 text-[13px] text-muted">

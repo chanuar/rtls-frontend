@@ -17,7 +17,7 @@ export function TagProfile({ tag, period, history, onOpenMap, onOpenSignal }: {
 
   return <section className="analysis-content" aria-label="Ficha del tag">
     <div className="workspace-title">
-      <div><p className="eyebrow">SEGUIMIENTO · TAG</p><h2 tabIndex={-1}>Ficha del tag</h2>
+      <div><p className="eyebrow">Seguimiento · Tag</p><h2 tabIndex={-1}>Ficha del tag</h2>
         <p>{tag?.employee?.trim() || tag?.id || 'Selecciona un tag para consultar su ficha.'}</p>
       </div>
       <button type="button" className="primary-button" disabled={!tag} onClick={() => onOpenMap('live')}>Ver en el plano</button>
