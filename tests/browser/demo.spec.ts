@@ -28,3 +28,16 @@ test('explicit demo retains six anchors, three tags and replay across navigation
   await expect(page.getByRole('button', { name: 'Reproducir jornada' })).toBeVisible()
   expect(requests).toBe(0)
 })
+
+test('demo analysis shows its busy state before computing the period', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-09-13T12:00:00Z') })
+  await page.route('http://127.0.0.1:8000/**', route => route.abort())
+  await page.goto('/')
+  await expect(page.locator('.connection-badge')).toHaveText('DEMO')
+  await page.clock.pauseAt(new Date('2026-09-13T12:00:05Z'))
+  await page.getByRole('button', { name: 'Análisis', exact: true }).click()
+  await page.getByRole('button', { name: 'Analizar periodo' }).click()
+  await expect(page.getByRole('button', { name: 'Analizando…' })).toBeDisabled()
+  await page.clock.runFor(100)
+  await expect(page.getByText(/Análisis finalizado/)).toBeVisible()
+})

@@ -40,6 +40,7 @@ export function InsightsPage({ status, tags, tagIds, period }: Props) {
     try {
       const data: Record<string, Sample[]> = {}
       if (status === 'demo') {
+        await new Promise(resolve => setTimeout(resolve))
         for (const t of tags) data[t.id] = demoTrajectory(t.id, period.start, period.end)
       } else {
         const results = await Promise.all(
@@ -73,7 +74,7 @@ export function InsightsPage({ status, tags, tagIds, period }: Props) {
               Patrones detectados en los movimientos del periodo seleccionado:{' '}
               <span className="font-mono">
                 {Number.isFinite(period.start.getTime()) ? period.start.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Inicio pendiente'}
-                {' — '}
+                {' a '}
                 {Number.isFinite(period.end.getTime()) ? period.end.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Final pendiente'}
               </span>
             </p>

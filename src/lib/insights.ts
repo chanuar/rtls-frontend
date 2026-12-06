@@ -42,7 +42,7 @@ export function analyzePeriod(
         id: `dwell-${tag}`,
         severity: share >= DWELL_WARN ? 'warn' : 'info',
         title: `${name(tag)} ha pasado mucho tiempo en ${top.name}`,
-        detail: `${fmtDuration(top.seconds)} en el periodo analizado — el ${Math.round(share * 100)} % de su tiempo con señal.`,
+        detail: `${fmtDuration(top.seconds)} en el periodo analizado, el ${Math.round(share * 100)} % de su tiempo con señal.`,
         tags: [tag],
         zone: top.zone,
       })
@@ -122,7 +122,7 @@ export function analyzePeriod(
           id: `co-${tagList[i]}-${tagList[j]}`,
           severity: 'info',
           title: `${name(tagList[i])} y ${name(tagList[j])} coinciden en la misma zona`,
-          detail: `${fmtDuration(togetherS)} estimados en la misma zona (sobre todo en ${zoneName(topZone[0])}) — el ${Math.round((togetherS / common) * 100)} % de los intervalos con zona observada para ambos. Sin comparación con un historial habitual.`,
+          detail: `${fmtDuration(togetherS)} estimados en la misma zona (sobre todo en ${zoneName(topZone[0])}), el ${Math.round((togetherS / common) * 100)} % de los intervalos con zona observada para ambos. Sin comparación con un historial habitual.`,
           tags: [tagList[i], tagList[j]],
           zone: topZone[0],
         })
