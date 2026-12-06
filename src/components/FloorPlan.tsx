@@ -124,8 +124,8 @@ export function FloorPlan(p: Props) {
   const gridLines = useMemo(() => {
     const v: number[] = []
     const h: number[] = []
-    for (let x = Math.ceil(bounds.minX); x <= bounds.minX + bounds.w; x++) v.push(x)
-    for (let y = Math.ceil(bounds.minY); y <= bounds.minY + bounds.h; y++) h.push(y)
+    for (let x = Math.ceil(bounds.areaMinX); x <= bounds.areaMaxX; x++) v.push(x)
+    for (let y = Math.ceil(bounds.areaMinY); y <= bounds.areaMaxY; y++) h.push(y)
     return { v, h }
   }, [bounds])
 
@@ -200,10 +200,10 @@ export function FloorPlan(p: Props) {
 
       <g pointerEvents="none" aria-hidden="true">
         {gridLines.v.map((x) => (
-          <line key={`v${x}`} x1={X(x)} y1={0} x2={X(x)} y2={H} stroke="var(--map-grid)" />
+          <line key={`v${x}`} x1={X(x)} y1={Y(bounds.areaMaxY)} x2={X(x)} y2={Y(bounds.areaMinY)} stroke="var(--map-grid)" />
         ))}
         {gridLines.h.map((y) => (
-          <line key={`h${y}`} x1={0} y1={Y(y)} x2={W} y2={Y(y)} stroke="var(--map-grid)" />
+          <line key={`h${y}`} x1={X(bounds.areaMinX)} y1={Y(y)} x2={X(bounds.areaMaxX)} y2={Y(y)} stroke="var(--map-grid)" />
         ))}
       </g>
 
