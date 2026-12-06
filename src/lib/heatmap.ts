@@ -1,25 +1,19 @@
-import type { HeatBin, Heatmap } from '../types'
+import type { Heatmap } from '../types'
+
+const LOG_VISIBLE_FROM = 0.4
 
 export function maxHeatCount(heat: Heatmap | null | undefined): number {
   return heat?.bins.reduce((max, bin) => Math.max(max, bin.count), 0) ?? 0
 }
 
-export function sqrtHeatFraction(count: number, maxCount: number): number {
-  return maxCount > 0 ? Math.sqrt(Math.min(count, maxCount) / maxCount) : 0
+export function heatAlpha(count: number, maxCount: number): number {
+  if (maxCount <= 0) return 0
+  const clamped = Math.min(count, maxCount)
+  const sqrtShare = Math.sqrt(clamped / maxCount) ** 1.6
+  const logShare = Math.max(0, (Math.log1p(clamped) / Math.log1p(maxCount) - LOG_VISIBLE_FROM) / (1 - LOG_VISIBLE_FROM)) ** 1.3
+  return Math.max(sqrtShare, logShare)
 }
 
-export function heatColor(fraction: number): string {
-  return `color-mix(in oklab, var(--heat-low), var(--heat-high) ${fraction * 100}%)`
-}
-
-export function heatOutlineSegments(bins: HeatBin[]): [number, number, number, number][] {
-  const occupied = new Set(bins.map(b => `${b.cx},${b.cy}`))
-  const edges: [number, number, number, number][] = []
-  for (const { cx, cy } of bins) {
-    if (!occupied.has(`${cx - 1},${cy}`)) edges.push([cx, cy, cx, cy + 1])
-    if (!occupied.has(`${cx + 1},${cy}`)) edges.push([cx + 1, cy, cx + 1, cy + 1])
-    if (!occupied.has(`${cx},${cy - 1}`)) edges.push([cx, cy, cx + 1, cy])
-    if (!occupied.has(`${cx},${cy + 1}`)) edges.push([cx, cy + 1, cx + 1, cy + 1])
-  }
-  return edges
+export function heatColor(alpha: number): string {
+  return `color-mix(in oklab, var(--heat-high) ${alpha * 100}%, transparent)`
 }

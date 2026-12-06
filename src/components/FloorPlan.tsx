@@ -1,12 +1,14 @@
-import { memo, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { memo, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { ENTRANCE, FLOOR, TEST_LAYOUT, ZONES, qualityLevel, tagColor } from '../config'
 import type { Anchor, HeatBin, LivePosition, Sample } from '../types'
 import { isContinuous } from '../lib/trajectory'
-import { heatColor, sqrtHeatFraction, heatOutlineSegments, maxHeatCount } from '../lib/heatmap'
+import { heatColor, heatAlpha, maxHeatCount } from '../lib/heatmap'
 import { ReplayPath } from './ReplayPath'
 
 const SCALE = 64 // px por metro
 const MARGIN = 0.7 // metros de margen alrededor de los anchors
+const HEAT_BLUR_CELLS = 0.4
+const HEAT_BLOB_RADIUS_CELLS = 0.6
 
 interface Props {
   anchors: Anchor[]
@@ -132,12 +134,7 @@ export function FloorPlan(p: Props) {
     [p.heat],
   )
 
-  const heatEdges = useMemo(() => {
-    if (!p.heat) return ''
-    const cell = p.heat.cell
-    return heatOutlineSegments(p.heat.bins).map(([x0, y0, x1, y1]) =>
-      `M ${(x0 * cell - bounds.minX) * SCALE} ${(bounds.minY + bounds.h - y0 * cell) * SCALE} L ${(x1 * cell - bounds.minX) * SCALE} ${(bounds.minY + bounds.h - y1 * cell) * SCALE}`).join(' ')
-  }, [p.heat, bounds])
+  const heatId = `heat-${useId().replace(/:/g, '')}`
 
   const trailsToDraw = p.mode === 'live' ? p.trails : {}
 
@@ -223,21 +220,26 @@ export function FloorPlan(p: Props) {
         </text>
       </g>}
 
-      {p.heat?.bins.map((b) => {
-        const t = sqrtHeatFraction(b.count, maxHeat)
+      {p.heat && <defs>
+        <filter id={`${heatId}-blur`} x="-10%" y="-10%" width="120%" height="120%">
+          <feGaussianBlur stdDeviation={p.heat.cell * SCALE * HEAT_BLUR_CELLS} />
+        </filter>
+        <clipPath id={`${heatId}-floor`}>
+          <rect x={X(bounds.areaMinX)} y={Y(bounds.areaMaxY)} width={(bounds.areaMaxX - bounds.areaMinX) * SCALE} height={(bounds.areaMaxY - bounds.areaMinY) * SCALE} />
+        </clipPath>
+      </defs>}
+      {p.heat && <g clipPath={`url(#${heatId}-floor)`}><g filter={`url(#${heatId}-blur)`}>{p.heat.bins.map((b) => {
+        const t = heatAlpha(b.count, maxHeat)
         return (
-          <rect
+          <circle
             key={`${b.cx},${b.cy}`}
-            x={X(b.cx * p.heat!.cell)}
-            y={Y((b.cy + 1) * p.heat!.cell)}
-            width={p.heat!.cell * SCALE}
-            height={p.heat!.cell * SCALE}
+            cx={X((b.cx + 0.5) * p.heat!.cell)}
+            cy={Y((b.cy + 0.5) * p.heat!.cell)}
+            r={p.heat!.cell * SCALE * HEAT_BLOB_RADIUS_CELLS}
             fill={heatColor(t)}
-          ><title>{`${b.count.toLocaleString('es-ES')} ${b.count === 1 ? 'muestra' : 'muestras'} en esta celda`}</title></rect>
+          ><title>{`${b.count.toLocaleString('es-ES')} ${b.count === 1 ? 'muestra' : 'muestras'} en esta celda`}</title></circle>
         )
-      })}
-      {heatEdges && <path className="heat-outline" d={heatEdges} fill="none" stroke="var(--heat-edge)" strokeWidth={1}
-        strokeLinecap="square" vectorEffect="non-scaling-stroke" pointerEvents="none" aria-hidden="true" />}
+      })}</g></g>}
 
       {p.mode === 'replay' && p.replayPath && p.replayPath.length > 1 && (
         <ReplayPath samples={p.replayPath} time={p.replayTime ?? 0}
