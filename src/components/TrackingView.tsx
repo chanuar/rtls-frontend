@@ -49,7 +49,7 @@ export function ConnectionError() {
   return error && <p role="alert" className="px-5 py-2 text-[13px] text-warn">{error}</p>
 }
 
-export function TagList({ page }: { page: Page }) {
+export function TagList({ page, mode }: { page: Page; mode: Mode }) {
   const tags = useStore(s => s.tags)
   const selectedTag = useStore(s => s.selectedTag)
   const select = useStore(s => s.select)
@@ -80,8 +80,8 @@ export function TagList({ page }: { page: Page }) {
                       <span className="block truncate text-[13px]">{t.employee ?? t.id}</span>
                       <span className="block font-mono text-[13px] text-muted">{t.id}</span>
                     </span>
-                    <span className={`tag-status ${freshLive[t.id] ? 'text-ok' : 'text-muted'}`}>
-                      {freshLive[t.id] ? 'En vivo' : live[t.id] ? 'Sin actualizar' : 'Sin datos'}
+                    <span className={`tag-status ${freshLive[t.id] && mode === 'live' ? 'text-ok' : 'text-muted'}`}>
+                      {freshLive[t.id] ? (mode === 'live' ? 'En vivo' : 'Ahora en vivo') : live[t.id] ? 'Sin actualizar' : 'Sin datos'}
                     </span>
                   </button>
                 )

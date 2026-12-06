@@ -57,7 +57,7 @@ export function Workspace({ page, onNavigate }: { page: Page; onNavigate: (page:
             </div>
           )}
 
-          <TagList page={page} />
+          <TagList page={page} mode={mode} />
 
           <section>
             <p className="section-label">Periodo</p>
