@@ -28,7 +28,7 @@ export function ReplayStats({ stats, emptyMessage }: { stats: TrajectoryStats | 
   const maxZone = Math.max(1, ...stats.perZoneS.map((z) => z.seconds))
   return (
     <div className="flex flex-col gap-3">
-      <div className="grid grid-cols-3 gap-2">
+      <div className="flex justify-between gap-3">
         <Stat label="Distancia" value={`${stats.distanceM.toFixed(0)} m`} />
         <Stat label="Paradas" value={String(stats.stops)} />
         <Stat label="Tiempo" value={fmtDuration(stats.durationS)} />
@@ -72,7 +72,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0">
       <p className="text-[13px] text-muted">{label}</p>
-      <p className="font-mono text-sm">{value}</p>
+      <p className="whitespace-nowrap font-mono text-sm">{value}</p>
     </div>
   )
 }
