@@ -260,7 +260,8 @@ export function FloorPlan(p: Props) {
           />
           <text className="map-label" x={X(a.x) + (a.x > (bounds.areaMaxX + bounds.areaMinX) / 2 ? -10 : 10) * uiScale}
             textAnchor={a.x > (bounds.areaMaxX + bounds.areaMinX) / 2 ? 'end' : 'start'}
-            y={Y(a.y) + 4 * uiScale} fill="var(--color-muted)" fontSize={13 * uiScale} fontFamily="var(--font-mono)">
+            y={Y(a.y) + (a.y > (bounds.areaMaxY + bounds.areaMinY) / 2 ? 24 : 4) * uiScale}
+            fill="var(--color-muted)" fontSize={12 * uiScale} fontFamily="var(--font-mono)">
             {a.id}
           </text>
           <title>{`${a.id} · (${a.x}, ${a.y}, ${a.z} m)${a.description ? ' · ' + a.description : ''}`}</title>
