@@ -109,8 +109,8 @@ export function InsightsPage({ status, tags, tagIds, period }: Props) {
                   <th scope="row" className="p-3 font-medium">{tags.find(t => t.id === tag)?.employee ?? tag}<span className="block text-[13px] font-normal text-muted">{count === 0 ? 'Sin datos' : count < MIN_SAMPLES || stats.durationS < MIN_PERIOD_S ? 'Datos limitados' : tag}</span></th>
                   <td className="p-3 font-mono">{count}</td>
                   <td className="p-3 font-mono">{fmtDuration(stats.durationS)}</td>
-                  <td className="p-3 font-mono">{stats.durationS > 0 ? `${stats.distanceM.toFixed(1)} m` : '—'}</td>
-                  <td className="p-3 font-mono">{stats.durationS > 0 ? stats.stops : '—'}</td>
+                  <td className="p-3 font-mono">{stats.durationS > 0 ? `${stats.distanceM.toFixed(1)} m` : 'Sin dato'}</td>
+                  <td className="p-3 font-mono">{stats.durationS > 0 ? stats.stops : 'Sin dato'}</td>
                 </tr>
               ))}</tbody>
             </table>

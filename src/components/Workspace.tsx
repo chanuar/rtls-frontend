@@ -98,7 +98,7 @@ export function Workspace({ page, onNavigate }: { page: Page; onNavigate: (page:
 
               <section className="detail-card">
                 <p className="section-label">
-                  {mode === 'live' ? `Estado de ${selectedTag ?? '—'}` : 'Estadísticas de la jornada'}
+                  {mode === 'live' ? (selectedTag ? `Estado de ${selectedTag}` : 'Estado del tag') : 'Estadísticas de la jornada'}
                 </p>
                 {mode === 'live' ? <SelectedLiveInfo /> : <ReplayStats stats={stats} emptyMessage={historyMessage} />}
               </section>

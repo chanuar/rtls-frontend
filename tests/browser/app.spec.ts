@@ -67,8 +67,8 @@ test('analysis summaries distinguish empty, limited and sufficient observed data
   await page.getByRole('button', { name: 'Análisis', exact: true }).click()
   if (process.env.TEST_LAYOUT === 'true') await expect(page.getByText(/Sin zonas configuradas/)).toBeVisible()
   for (const [count, step, message, duration, stops] of [
-    [0, 1, 'Sin datos: no hay posiciones', '0 s', '—'],
-    [1, 1, 'Datos insuficientes', '0 s', '—'],
+    [0, 1, 'Sin datos: no hay posiciones', '0 s', 'Sin dato'],
+    [1, 1, 'Datos insuficientes', '0 s', 'Sin dato'],
     [61, 1, 'Datos insuficientes', '1 min', '1'],
     [361, 5, 'Sin hallazgos en las comprobaciones disponibles', '30 min', '1'],
   ] as const) {
@@ -79,7 +79,7 @@ test('analysis summaries distinguish empty, limited and sufficient observed data
     await page.getByRole('button', { name: 'Analizar periodo' }).click()
     await expect(page.getByText(message, { exact: false })).toBeVisible()
     const cells = page.getByRole('row').filter({ has: page.getByRole('rowheader', { name: /^T0/ }) }).getByRole('cell')
-    await expect(cells).toHaveText([String(count), duration, count > 1 ? '0.0 m' : '—', stops])
+    await expect(cells).toHaveText([String(count), duration, count > 1 ? '0.0 m' : 'Sin dato', stops])
   }
 })
 

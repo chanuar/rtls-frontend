@@ -108,7 +108,7 @@ export function Overview() {
               <div className="overview" role="group" aria-label="Resumen del sistema">
                 <div><span>Tags con posición reciente</span><strong>{Object.keys(freshLive).length}<small> / {tagCount}</small></strong></div>
                 <div><span>Anchors configurados</span><strong>{anchorCount}<small> referencias</small></strong></div>
-                <div><span>Tag seleccionado</span><strong>{selectedTag ?? '—'}<small>{selectedLive ? (freshLive[selectedLive.tag] ? ' · en vivo' : ' · sin actualizar') : ' · sin datos'}</small></strong></div>
+                <div><span>Tag seleccionado</span><strong>{selectedTag ?? 'Ninguno'}<small>{selectedLive ? (freshLive[selectedLive.tag] ? ' · en vivo' : ' · sin actualizar') : ' · sin datos'}</small></strong></div>
               </div>
   )
 }
@@ -126,7 +126,7 @@ export function HistoryOverview({ tag, period, sampleCount, durationS }: {
           : 'pendiente'}
       </span>)}
     </strong></div>
-    <div><span>Tiempo observado</span><strong>{durationS === null ? '—' : fmtDuration(durationS)}</strong>
+    <div><span>Tiempo observado</span><strong>{durationS === null ? 'Sin dato' : fmtDuration(durationS)}</strong>
       <small>{sampleCount === null ? 'Sin histórico cargado' : `${sampleCount} ${sampleCount === 1 ? 'muestra' : 'muestras'}`}</small>
       <span>Excluye huecos y saltos descartados.</span>
     </div>
