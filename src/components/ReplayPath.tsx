@@ -3,12 +3,29 @@ import { isContinuous, sampleIndexAt } from '../lib/trajectory'
 import type { Sample } from '../types'
 
 const CHUNK_SAMPLES = 256
+const RECENT_TRAIL_MS = 150_000
+const FADING_TRAIL_MS = 450_000
+const TRAIL_OPACITY = { old: 0.3, fading: 0.6, recent: 1 } as const
 interface Chunk { start: number; path: string; offsets: number[] }
 
-const ReplayChunk = memo(function ReplayChunk({ chunk, index, overHeat }: { chunk: Chunk; index: number; overHeat: boolean }) {
-  return <path d={chunk.path.slice(0, chunk.offsets[index - chunk.start] ?? 0)} fill="none"
-    stroke="var(--map-played)" strokeWidth={overHeat ? 1.5 : 3} strokeOpacity={overHeat ? 0.6 : undefined}
-    vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+function chunkSegment(chunk: Chunk, from: number, to: number): string {
+  const first = Math.max(from, chunk.start)
+  const last = Math.min(to, chunk.start + chunk.offsets.length - 1)
+  if (last <= first) return ''
+  const begin = first === chunk.start ? 0 : chunk.offsets[first - chunk.start - 1]
+  const segment = chunk.path.slice(begin, chunk.offsets[last - chunk.start])
+  return segment.startsWith('L') ? `M${segment.slice(1)}` : segment
+}
+
+const PlayedSegment = memo(function PlayedSegment({ chunk, from, to, overHeat, halo }: {
+  chunk: Chunk; from: number; to: number; overHeat: boolean; halo: boolean
+}) {
+  const d = chunkSegment(chunk, from, to)
+  if (!d) return null
+  const width = overHeat ? 2 : 3
+  return <path d={d} fill="none" stroke={halo ? 'var(--map-background)' : 'var(--map-played)'}
+    strokeWidth={halo ? width + 2 : width}
+    vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round" />
 })
 
 export function ReplayPath({ samples, time, minX, maxY, scale, overHeat = false }: {
@@ -30,12 +47,23 @@ export function ReplayPath({ samples, time, minX, maxY, scale, overHeat = false 
     return { chunks, timestamps }
   }, [samples, minX, maxY, scale])
   const index = sampleIndexAt(samples, time, geometry.timestamps)
+  const fadingFrom = Math.max(0, sampleIndexAt(samples, time - FADING_TRAIL_MS, geometry.timestamps))
+  const recentFrom = Math.max(0, sampleIndexAt(samples, time - RECENT_TRAIL_MS, geometry.timestamps))
+  const bands = [
+    { key: 'old', from: 0, to: fadingFrom, opacity: TRAIL_OPACITY.old },
+    { key: 'fading', from: fadingFrom, to: recentFrom, opacity: TRAIL_OPACITY.fading },
+    { key: 'recent', from: recentFrom, to: index, opacity: TRAIL_OPACITY.recent },
+  ]
   return <>
-    {!overHeat && geometry.chunks.map(chunk => <path key={chunk.start} d={chunk.path} fill="none"
+    {!overHeat && geometry.chunks.map(chunk => <path key={`halo-${chunk.start}`} d={chunk.path} fill="none"
       stroke="var(--map-background)" strokeWidth={7} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />)}
-    {geometry.chunks.map(chunk => <path key={chunk.start} d={chunk.path} fill="none"
-      stroke="var(--map-path)" strokeWidth={2} strokeDasharray="5 5" vectorEffect="non-scaling-stroke" />)}
-    {geometry.chunks.map(chunk => <ReplayChunk key={chunk.start} chunk={chunk} overHeat={overHeat}
-      index={Math.max(chunk.start - 1, Math.min(index, chunk.start + chunk.offsets.length - 1))} />)}
+    {geometry.chunks.map(chunk => <path key={`pending-${chunk.start}`} d={chunk.path} fill="none"
+      stroke="var(--map-path)" strokeWidth={2} strokeDasharray="5 5" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />)}
+    {[true, false].map(halo => bands.map(band => <g key={`${halo ? 'halo' : 'line'}-${band.key}`}
+      opacity={halo && !overHeat ? 1 : band.opacity}>{geometry.chunks.map(chunk => <PlayedSegment
+        key={chunk.start} chunk={chunk} halo={halo}
+        from={Math.max(chunk.start, Math.min(band.from, chunk.start + chunk.offsets.length - 1))}
+        to={Math.max(chunk.start, Math.min(band.to, chunk.start + chunk.offsets.length - 1))}
+        overHeat={overHeat} />)}</g>))}
   </>
 }

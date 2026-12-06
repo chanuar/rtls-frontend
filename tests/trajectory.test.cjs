@@ -2,6 +2,8 @@ const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { load } = require('./load.cjs')
 const { positionAt, sampleIndexAt, isContinuous, analyzeTrajectory } = load('src/lib/trajectory.ts')
+const pathCommands = (html, token) => [...html.matchAll(new RegExp(`<path d="([^"]+)"[^>]*stroke="var\\(--${token}\\)"`, 'g'))]
+  .map(match => match[1].replace(/[^ML]/g, ''))
 const sample = (seconds, x = 1, y = 1) => ({ ts: new Date(seconds * 1000).toISOString(), x, y, quality: 0.1, n_anchors: 4 })
 
 test('replay interpolates short intervals but hides the marker across missing measurements', () => {
@@ -19,9 +21,10 @@ test('the rendered replay path has a new segment after a gap', () => {
     anchors: [], live: {}, trails: {}, tagIds: [], selectedTag: null, onSelect() {}, mode: 'replay',
     replayPath: [sample(0), sample(5, 2), sample(1200, 20)], replayTime: 1200000,
   }))
-  const paths = [...html.matchAll(/<path d="([^"]+)"[^>]*stroke="var\(--(?:map-path|map-played)\)"/g)]
-  assert.equal(paths.length, 2)
-  for (const [, path] of paths) assert.equal(path.replace(/[^ML]/g, ''), 'MLM')
+  assert.deepEqual(pathCommands(html, 'map-path'), ['MLM'])
+  const played = pathCommands(html, 'map-played')
+  assert.ok(played.length > 0 && played.every(path => path.startsWith('M')))
+  assert.equal(played.join('').split('L').length - 1, 1)
 })
 
 test('stationary intervals count once even at the end or before a coverage gap', () => {
@@ -63,11 +66,12 @@ test('chunk boundaries preserve continuity and never bridge a gap or rejected ju
   for (const last of [sample(256 * 5), sample(256 * 5 + 20), sample(256 * 5, 100)]) {
     const samples = [...Array.from({ length: 256 }, (_, i) => sample(i * 5)), last]
     const html = renderToStaticMarkup(React.createElement(ReplayPath, { samples, time: Date.parse(last.ts), minX: 0, maxY: 6, scale: 64 }))
-    const paths = [...html.matchAll(/<path d="([^"]+)"[^>]*stroke="var\(--(?:map-path|map-played)\)"/g)]
-    assert.equal(paths.length, 4)
-    assert.equal(paths[1][1].replace(/[^ML]/g, ''), isContinuous(samples[255], last) ? 'ML' : 'MM')
-    assert.equal(paths[0][1], paths[2][1])
-    assert.equal(paths[1][1], paths[3][1])
+    const pending = pathCommands(html, 'map-path')
+    assert.equal(pending.length, 2)
+    assert.equal(pending[1], isContinuous(samples[255], last) ? 'ML' : 'MM')
+    const played = pathCommands(html, 'map-played')
+    assert.ok(played.every(path => path.startsWith('M')))
+    assert.equal(played.join('').split('L').length, pending.join('').split('L').length)
   }
 })
 
