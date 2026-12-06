@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="232" viewBox="0 0 1040 232" role="img" aria-labelledby="title description">
+  <title id="title">RTLS floor plan</title>
+  <desc id="description">A route across the zones of a pharmacy, ending at a mobile tag.</desc>
+  <style>
+    svg { --paper: #eff3f9; --ink: #172a42; --blue: #2857a1; --grid: #cad5e4; --rule: #758ba6; --warm: #945813; }
+    @media (prefers-color-scheme: dark) {
+      svg { --paper: #18212e; --ink: #ecf2fc; --blue: #a4c4ff; --grid: #2e4057; --rule: #849ab9; --warm: #f2bf75; }
+    }
+    text { font-family: system-ui, sans-serif; fill: var(--ink); }
+    .mono { font-family: ui-monospace, Consolas, monospace; fill: var(--blue); }
+  </style>
+  <defs>
+    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="var(--grid)"/></pattern>
+    <path id="anchor" d="M0 -5 5 0 0 5 -5 0Z" fill="var(--paper)" stroke="var(--blue)" stroke-width="1.8"/>
+    <clipPath id="window"><rect x="595" y="24" width="423" height="184" rx="8"/></clipPath>
+  </defs>
+  <rect x="1" y="1" width="1038" height="230" rx="13" fill="var(--paper)" stroke="var(--grid)"/>
+  <rect x="36" y="36" width="28" height="28" rx="5" fill="var(--blue)"/>
+  <path d="M50 42v16m-8-8h16" stroke="var(--paper)" stroke-width="4"/>
+  <text class="mono" x="76" y="56" font-size="16" letter-spacing="2">RTLS / FRONTEND</text>
+  <text x="34" y="138" font-size="72" font-weight="700" letter-spacing="-2">Floor plan</text>
+  <text x="38" y="181" font-size="23">Live tracking and route replay</text>
+  <g clip-path="url(#window)">
+    <rect x="595" y="24" width="423" height="184" fill="url(#grid)"/>
+    <g fill="none" stroke="var(--rule)" stroke-width="2">
+      <path d="M622 93V62h366v108H622v-44m157-64v73m0 22v13m76-108v37m0 18v53m66-108v71m0 18v19"/>
+    </g>
+    <use href="#anchor" x="634" y="73"/><use href="#anchor" x="634" y="159"/><use href="#anchor" x="770" y="73"/><use href="#anchor" x="770" y="159"/><use href="#anchor" x="977" y="73"/><use href="#anchor" x="977" y="159"/>
+    <path d="M648 140q18 1 32-19t28-17q11 0 22 17t31 17q17 0 36-16t33-12q17 3 35 17t35 12" fill="none" stroke="var(--blue)" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="900" cy="139" r="13" fill="none" stroke="var(--blue)" opacity=".6"/><circle cx="900" cy="139" r="6" fill="var(--blue)"/>
+  </g>
+</svg>

@@ -1,24 +1,30 @@
-# RTLS floor plan
+# ![RTLS floor plan](docs/header.svg)
 
-Pick a tag and follow it from the pharmacy counter to the stockroom. Then rewind the same trip to see where it stopped and where the radio signal went quiet. This is the React and TypeScript interface for an indoor real-time location system (RTLS).
+Follow a tag across a pharmacy in real time, then rewind its route. This React and TypeScript interface lets you compare the path on the floor plan with the periods when the radio signal went quiet.
 
-![Demo replay on the pharmacy floor plan, with a tag route and its heatmap](docs/replay.jpg)
+[Run the browser demo](#run-the-browser-demo) · [Connect the positioning engine](#connect-the-positioning-engine)
 
-## Take the demo for a walk
+![The Spanish replay view in demo mode. A tag’s route crosses the pharmacy floor plan over a heatmap, with the playback timeline below and period filters on the left.](docs/replay.jpg)
 
-Use Node 24.21.0 and npm 11.19.0. Copy `.env.example` to `.env`, set `VITE_DEMO=true`, then run:
+## Run the browser demo
+
+Use Node 24.21.0 and npm 11.19.0. Copy `.env.example` to `.env` and set `VITE_DEMO=true`. Keep `VITE_TEST_LAYOUT=false` for the pharmacy floor plan shown above.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open [the local floor plan](http://localhost:5173). The amber **DEMO** badge means all three tags and six anchors are simulated in the browser. The controls are in Spanish.
+Open [the local floor plan](http://localhost:5173). The **DEMO** badge identifies the browser simulation, which has three tags and six anchors. The controls are in Spanish.
 
-1. **Plano** shows each tag's latest position. Select one to see its trail. A faded marker tells you how long ago its signal was last seen.
-2. **Reproducción** lets you pick a period and load it with **Cargar jornada**. Scrub through the route or turn on the heatmap to see which half-metre cells collected the most samples. Gaps longer than ten seconds stay visible in the replay.
-3. **Diagnóstico** shows how many anchors contributed and how closely the measured distances fit the estimated position. Open **Ficha del tag** for a summary of that tag's activity and signal coverage.
+### Replay the route in the screenshot
+
+1. Open **Plano**, choose **Reproducción** and select a tag. Set the period and press **Cargar jornada**.
+2. Drag the playback slider to follow the tag. Switch from **Ajustar plano** to **Ver detalle** to inspect individual zones. Gaps longer than ten seconds break the route.
+3. Enable **Mapa de calor del periodo** to see how many position samples fell in each half-metre cell. Use the sidebar’s **Tiempo por zona** for time spent in each zone.
+
+For live tracking, choose **En vivo** and select a tag to see its trail. **Diagnóstico** shows how many anchors contributed and how closely the measured ranges fit the estimated position. **Ficha del tag** summarizes activity and signal coverage for the selected tag.
 
 ## Connect the positioning engine
 
-Set `VITE_DEMO=false` and restart Vite. The app connects to the [RTLS backend](https://github.com/chanuar/rtls-backend) at `http://localhost:8000` by default. Set `VITE_API_URL` to use another host. Live positions arrive over WebSocket. Recorded routes and heatmaps come from the REST API.
+Set `VITE_DEMO=false` and restart Vite. The app connects to the [RTLS positioning engine](https://github.com/chanuar/rtls-backend) at `http://localhost:8000` by default. Set `VITE_API_URL` to use another host. Live positions arrive over WebSocket. Recorded routes and heatmaps come from the REST API.
