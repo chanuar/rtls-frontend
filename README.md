@@ -2,7 +2,7 @@
 
 Pick a tag and follow it from the pharmacy counter to the stockroom. Then rewind the same trip to see where it stopped and where the radio signal went quiet. This is the React and TypeScript interface for an indoor real-time location system (RTLS).
 
-![Demo replay on the pharmacy floor plan, with a tag route and its heatmap](https://raw.githubusercontent.com/chanuar/chanuar.com/055908eed1b36fd0ca0ede29ff6248e6c6220b9d/public/projects/rtls.jpg)
+![Demo replay on the pharmacy floor plan, with a tag route and its heatmap](docs/replay.jpg)
 
 ## Take the demo for a walk
 
