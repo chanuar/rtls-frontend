@@ -6,6 +6,7 @@ const CHUNK_SAMPLES = 256
 const RECENT_TRAIL_MS = 150_000
 const FADING_TRAIL_MS = 450_000
 const TRAIL_OPACITY = { old: 0.3, fading: 0.6, recent: 1 } as const
+const TRAIL_OPACITY_OVER_HEAT = { old: 0, fading: 0.12, recent: 1 } as const
 interface Chunk { start: number; path: string; offsets: number[] }
 
 function chunkSegment(chunk: Chunk, from: number, to: number): string {
@@ -49,15 +50,16 @@ export function ReplayPath({ samples, time, minX, maxY, scale, overHeat = false 
   const index = sampleIndexAt(samples, time, geometry.timestamps)
   const fadingFrom = Math.max(0, sampleIndexAt(samples, time - FADING_TRAIL_MS, geometry.timestamps))
   const recentFrom = Math.max(0, sampleIndexAt(samples, time - RECENT_TRAIL_MS, geometry.timestamps))
+  const opacity = overHeat ? TRAIL_OPACITY_OVER_HEAT : TRAIL_OPACITY
   const bands = [
-    { key: 'old', from: 0, to: fadingFrom, opacity: TRAIL_OPACITY.old },
-    { key: 'fading', from: fadingFrom, to: recentFrom, opacity: TRAIL_OPACITY.fading },
-    { key: 'recent', from: recentFrom, to: index, opacity: TRAIL_OPACITY.recent },
-  ]
+    { key: 'old', from: 0, to: fadingFrom, opacity: opacity.old },
+    { key: 'fading', from: fadingFrom, to: recentFrom, opacity: opacity.fading },
+    { key: 'recent', from: recentFrom, to: index, opacity: opacity.recent },
+  ].filter(band => band.opacity > 0)
   return <>
     {!overHeat && geometry.chunks.map(chunk => <path key={`halo-${chunk.start}`} d={chunk.path} fill="none"
       stroke="var(--map-background)" strokeWidth={7} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />)}
-    {geometry.chunks.map(chunk => <path key={`pending-${chunk.start}`} d={chunk.path} fill="none"
+    {!overHeat && geometry.chunks.map(chunk => <path key={`pending-${chunk.start}`} d={chunk.path} fill="none"
       stroke="var(--map-path)" strokeWidth={2} strokeDasharray="5 5" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />)}
     {[true, false].map(halo => bands.map(band => <g key={`${halo ? 'halo' : 'line'}-${band.key}`}
       opacity={halo && !overHeat ? 1 : band.opacity}>{geometry.chunks.map(chunk => <PlayedSegment

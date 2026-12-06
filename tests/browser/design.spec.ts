@@ -237,10 +237,14 @@ for (const theme of ['light', 'dark']) {
     for (const index of [1, 3, 2]) {
       await page.getByRole('slider', { name: 'Posición temporal' }).fill(String(Date.parse(samples[index].ts)))
       await expect(page.locator('svg path[stroke="var(--map-played)"]').first()).toHaveCSS('stroke-dasharray', 'none')
-      await expect(page.locator('svg path[stroke="var(--map-path)"]').first()).toHaveCSS('stroke-dasharray', '5px, 5px')
+      await expect(page.locator('svg path[stroke="var(--map-path)"]')).toHaveCount(0)
     }
     await expect(page.locator('.map-legend')).toContainText('Reproducido')
+    await expect(page.locator('.map-legend')).not.toContainText('Pendiente')
+    await page.getByRole('checkbox').uncheck()
+    await expect(page.locator('svg path[stroke="var(--map-path)"]').first()).toHaveCSS('stroke-dasharray', '5px, 5px')
     await expect(page.locator('.map-legend')).toContainText('Pendiente')
+    await page.getByRole('checkbox').check()
     await page.screenshot({ path: `tmp/palette-${theme}-heat.png`, fullPage: true })
     counts = [1]
     await page.getByRole('button', { name: 'Cargar jornada', exact: true }).click()

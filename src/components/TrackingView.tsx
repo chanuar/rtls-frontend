@@ -164,7 +164,7 @@ function MapCard({ mode, loading, heat, children, emptyState, player }: {
     {player}
     {emptyState}
     <div className="map-legend"><span><i className="legend-anchor" /> Anchor fijo</span><span><i className="legend-tag" /> Tag móvil</span><span><i className="legend-stale" /> Sin actualizar</span><span className="legend-scale">Cuadrícula · 1 m</span>
-      {mode === 'replay' && <><span><i className="legend-played" /> Reproducido</span><span><i className="legend-pending" /> Pendiente</span></>}
+      {mode === 'replay' && <><span><i className="legend-played" /> Reproducido</span>{!heat?.bins.length && <span><i className="legend-pending" /> Pendiente</span>}</>}
       {heat && <span className="heat-legend" role="group" aria-label="Escala del mapa de calor">
         {maxHeat > 0 ? <><span className="heat-zero"><i aria-hidden="true" />0</span>
           {maxHeat > 1 && '1'}<i className="heat-scale" aria-hidden="true" style={{ background: `linear-gradient(90deg in oklab, ${heatColor(heatAlpha(1, maxHeat))}, ${heatColor(1)})` }} />
