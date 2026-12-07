@@ -19,6 +19,7 @@ interface Props {
   tagIds: string[]
   tagNames?: Record<string, string>
   scrubbing?: boolean
+  distances?: boolean
   selectedTag: string | null
   onSelect: (tag: string) => void
   mode: 'live' | 'replay'
@@ -146,6 +147,14 @@ export function FloorPlan(p: Props) {
   const heatId = `heat-${useId().replace(/:/g, '')}`
 
   const trailsToDraw = p.mode === 'live' ? p.trails : {}
+  const selectedLive = p.mode === 'live' && p.distances && p.selectedTag && (!p.freshTags || p.freshTags.includes(p.selectedTag))
+    ? p.live[p.selectedTag] : undefined
+  const distanceRays = useMemo(() => {
+    if (!selectedLive) return []
+    return p.anchors.map(a => ({ anchor: a, d: Math.hypot(a.x - selectedLive.x, a.y - selectedLive.y) }))
+      .sort((a, b) => a.d - b.d)
+      .slice(0, Math.max(3, Math.min(selectedLive.n_anchors, p.anchors.length)))
+  }, [selectedLive, p.anchors])
   const occupancy = useMemo(() => {
     const counts = new Map<string, number>()
     if (p.mode !== 'live') return counts
@@ -304,6 +313,20 @@ export function FloorPlan(p: Props) {
           />
         ))
       })}
+
+      {selectedLive && <g pointerEvents="none" aria-hidden="true">
+        {distanceRays.map(({ anchor, d }) => {
+          const mx = (X(anchor.x) + X(selectedLive.x)) / 2, my = (Y(anchor.y) + Y(selectedLive.y)) / 2
+          const text = `${d.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m`
+          return <g key={anchor.id}>
+            <line x1={X(anchor.x)} y1={Y(anchor.y)} x2={X(selectedLive.x)} y2={Y(selectedLive.y)}
+              stroke={tagColor(selectedLive.tag, p.tagIds)} strokeOpacity={0.7} strokeWidth={1.2 * uiScale} strokeDasharray={`${3 * uiScale} ${4 * uiScale}`} />
+            <rect x={mx - 30 * uiScale} y={my - 11 * uiScale} width={60 * uiScale} height={22 * uiScale} rx={6 * uiScale}
+              fill="var(--color-panel)" stroke="var(--color-line-2)" />
+            <text className="distance-label" x={mx} y={my + 4 * uiScale} textAnchor="middle" fill="var(--color-fg)" fontSize={12 * uiScale}>{text}</text>
+          </g>
+        })}
+      </g>}
 
       {ZONES.map((z) => {
         const count = occupancy.get(z.id) ?? 0

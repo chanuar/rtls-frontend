@@ -1,78 +1,67 @@
-import { qualityLevel, zoneAt } from '../config'
+import { useEffect, useRef, type ReactNode } from 'react'
+import { qualityLevel, zoneAt, zoneColor } from '../config'
 import { fmtDuration, type TrajectoryStats } from '../lib/trajectory'
+import { MeterRow } from './ui'
 import type { LivePosition } from '../types'
 
 const Q_LABEL = { ok: 'Buena', warn: 'Regular', bad: 'Mala' } as const
 const Q_CLASS = { ok: 'text-ok', warn: 'text-warn', bad: 'text-danger' } as const
 
+function Fact({ k, v }: { k: string; v: ReactNode }) {
+  const node = useRef<HTMLElement>(null)
+  const text = typeof v === 'string' ? v : null
+  useEffect(() => {
+    const el = node.current
+    if (!el || text === null) return
+    el.classList.remove('flash')
+    void el.offsetWidth
+    el.classList.add('flash')
+  }, [text])
+  return <div><dt>{k}</dt><dd ref={node}>{v}</dd></div>
+}
+
 export function LiveInfo({ pos, stale = false, now = Date.now() }: { pos: LivePosition | null; stale?: boolean; now?: number }) {
   if (!pos) {
-    return <p className="text-muted">Esperando la primera posición válida.</p>
+    return <p className="note">Esperando la primera posición válida.</p>
   }
   const q = qualityLevel(pos.quality)
   const zone = zoneAt(pos.x, pos.y)
   return (
-    <div className="flex flex-col gap-3 text-[13px]">
-      {stale && <p className="text-warn">Última posición conocida · hace {Math.max(0, Math.floor((now - Date.parse(pos.ts)) / 1000))} s. Ubicación actual sin confirmar.</p>}
-      <Row k="Posición" v={`(${pos.x.toFixed(2)}, ${pos.y.toFixed(2)}) m`} />
-      <Row k={stale ? "Última zona" : "Zona"} v={zone?.name ?? 'Fuera de zona'} />
-      <Row k={stale ? "Último ajuste RMS" : "Ajuste RMS"} v={<span className={Q_CLASS[q]}>{Q_LABEL[q]} · {pos.quality.toFixed(2)} m</span>} />
-      <Row k="Anchors" v={String(pos.n_anchors)} />
-      <Row k="Última" v={new Date(pos.ts).toLocaleTimeString('es-ES')} />
+    <div>
+      {stale && <p className="live-warning">Última posición conocida · hace {Math.max(0, Math.floor((now - Date.parse(pos.ts)) / 1000))} s. Ubicación actual sin confirmar.</p>}
+      <dl className="facts">
+        <Fact k="Posición" v={`(${pos.x.toFixed(2)}, ${pos.y.toFixed(2)}) m`} />
+        <Fact k={stale ? 'Última zona' : 'Zona'} v={zone?.name ?? 'Fuera de zona'} />
+        <Fact k={stale ? 'Último ajuste RMS' : 'Ajuste RMS'} v={<span className={Q_CLASS[q]}>{Q_LABEL[q]} · {pos.quality.toFixed(2)} m</span>} />
+        <Fact k="Anchors" v={String(pos.n_anchors)} />
+        <Fact k="Última" v={new Date(pos.ts).toLocaleTimeString('es-ES')} />
+      </dl>
     </div>
   )
 }
 
 export function ReplayStats({ stats, emptyMessage }: { stats: TrajectoryStats | null; emptyMessage: string | null }) {
-  if (!stats) return <p className="text-muted">{emptyMessage}</p>
+  if (!stats) return <p className="note">{emptyMessage}</p>
   const maxZone = Math.max(1, ...stats.perZoneS.map((z) => z.seconds))
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex justify-between gap-3">
-        <Stat label="Distancia" value={`${stats.distanceM.toFixed(0)} m`} />
-        <Stat label="Paradas" value={String(stats.stops)} />
-        <Stat label="Tiempo" value={fmtDuration(stats.durationS)} />
-      </div>
+    <div className="flex flex-col gap-5">
+      <dl className="metric-row">
+        <div><dt>Distancia</dt><dd>{stats.distanceM < 1000 ? <>{stats.distanceM.toFixed(0)}<small> m</small></>
+          : <>{(stats.distanceM / 1000).toLocaleString('es-ES', { maximumFractionDigits: 1 })}<small> km</small></>}</dd></div>
+        <div><dt>Paradas</dt><dd>{stats.stops}</dd></div>
+        <div><dt>Tiempo</dt><dd>{fmtDuration(stats.durationS)}</dd></div>
+      </dl>
       <div>
-        <p className="section-label">Tiempo por zona</p>
-        <div className="flex flex-col gap-1.5">
+        <p className="mb-3 text-[13px] text-muted">Tiempo por zona</p>
+        <div className="rows">
           {stats.perZoneS.map((z) => (
-            <div key={z.zone}>
-              <div className="mb-0.5 flex justify-between text-[13px]">
-                <span>{z.name}</span>
-                <span className="font-mono text-muted">{fmtDuration(z.seconds)}</span>
-              </div>
-              <div className="h-1 rounded bg-panel-2">
-                <div
-                  className="h-1 rounded bg-accent/70"
-                  style={{ width: `${(z.seconds / maxZone) * 100}%` }}
-                />
-              </div>
-            </div>
+            <MeterRow key={z.zone} label={z.name} value={fmtDuration(z.seconds)} share={z.seconds / maxZone} color={zoneColor(z.zone)} />
           ))}
           {stats.perZoneS.length === 0 && (
-            <p className="text-[13px] text-muted">Ninguna posición cae dentro de las zonas definidas.</p>
+            <p className="note">Ninguna posición cae dentro de las zonas definidas.</p>
           )}
         </div>
       </div>
-    </div>
-  )
-}
-
-function Row({ k, v }: { k: string; v: React.ReactNode }) {
-  return (
-    <div className="flex justify-between gap-2">
-      <span className="text-muted">{k}</span>
-      <span className="text-right font-mono">{v}</span>
-    </div>
-  )
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="min-w-0">
-      <p className="text-[13px] text-muted">{label}</p>
-      <p className="whitespace-nowrap font-mono text-sm">{value}</p>
     </div>
   )
 }

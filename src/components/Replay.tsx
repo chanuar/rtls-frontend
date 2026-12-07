@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { positionAt } from '../lib/trajectory'
 import { periodTimeFormatter } from '../lib/time'
 import type { Sample } from '../types'
@@ -52,8 +52,23 @@ export function useReplay(samples: Sample[], active = true) {
   return { range, cursor, setCursor, playing, setPlaying, speed, setSpeed, marker }
 }
 
+export type ReplayState = ReturnType<typeof useReplay>
+
+const ReplayContext = createContext<ReplayState | null>(null)
+
+export function ReplayProvider({ samples, active, children }: { samples: Sample[]; active: boolean; children: ReactNode }) {
+  const replay = useReplay(samples, active)
+  return <ReplayContext.Provider value={replay}>{children}</ReplayContext.Provider>
+}
+
+export function useReplayState(): ReplayState {
+  const replay = useContext(ReplayContext)
+  if (!replay) throw new Error('useReplayState requiere ReplayProvider')
+  return replay
+}
+
 interface BarProps {
-  replay: ReturnType<typeof useReplay>
+  replay: ReplayState
 }
 
 export function ReplayBar({ replay }: BarProps) {
@@ -70,35 +85,31 @@ export function ReplayBar({ replay }: BarProps) {
           setPlaying(!playing)
         }}
         aria-label={playing ? 'Pausar reproducción' : 'Reproducir jornada'}
-        className="flex h-8 w-8 items-center justify-center rounded-md border border-line-2 bg-panel-2 text-accent hover:border-accent/50"
+        className="replay-play"
       >
-        {playing ? '❚❚' : '▶'}
+        <span aria-hidden="true">{playing ? '❚❚' : '▶'}</span>
       </button>
-      <span className="font-mono text-[13px] text-muted tabular-nums">{formatter.format(cursor)}</span>
-      {range.start === range.end && <span className="text-[13px] text-muted">Sin intervalo reproducible</span>}
-      {!replay.marker && <span className="text-[13px] text-warn">Sin datos en este intervalo</span>}
+      <span className="replay-time">{formatter.format(cursor)}</span>
+      {range.start === range.end && <span className="note">Sin intervalo reproducible</span>}
+      {!replay.marker && <span className="field-error">Sin datos en este intervalo</span>}
       <input
         type="range"
         disabled={range.start === range.end}
         aria-label="Posición temporal"
         aria-valuetext={new Date(cursor).toLocaleString('es-ES', { dateStyle: 'long', timeStyle: 'medium' })}
-        className="flex-1"
         min={range.start}
         max={range.end}
         step={1000}
         value={cursor}
         onChange={(e) => setCursor(Number(e.target.value))}
       />
-      <span className="font-mono text-[13px] text-muted tabular-nums">{formatter.format(range.end)}</span>
-      <div className="flex gap-1">
+      <span className="replay-time">{formatter.format(range.end)}</span>
+      <div className="speed-group" role="group" aria-label="Velocidad">
         {SPEEDS.map((s) => (
           <button
             key={s}
             onClick={() => setSpeed(s)}
             aria-pressed={speed === s}
-            className={`rounded px-2 py-1 font-mono text-[13px] ${
-              speed === s ? 'bg-accent/15 text-accent' : 'text-muted hover:text-fg'
-            }`}
           >
             ×{s}
           </button>
