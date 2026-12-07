@@ -418,7 +418,7 @@ test('freshness, recovery and label placement work in the real SVG', async ({ pa
   await send(27.5)
   const marker = page.locator('svg [role="button"]').first()
   await expect(marker).toHaveAttribute('aria-label', 'Seleccionar T0')
-  await expect(marker.locator('.tag-pulse')).toHaveCount(1)
+  await expect(marker.locator('.tag-halo')).toHaveCount(1)
   const original = await marker.getAttribute('transform')
   const measurements = await page.evaluate(() => (window as any).labelMeasurements)
   await page.clock.runFor(1000)
@@ -426,7 +426,7 @@ test('freshness, recovery and label placement work in the real SVG', async ({ pa
   await page.clock.runFor(11000)
   await expect(marker).toHaveAttribute('aria-label', /Última posición/)
   await expect(marker).toHaveAttribute('transform', original!)
-  await expect(marker.locator('.tag-pulse')).toHaveCount(0)
+  await expect(marker.locator('.tag-halo')).toHaveCount(0)
   const labelFits = await marker.locator('text').evaluate(node => {
     const text = node as SVGTextElement, svg = text.ownerSVGElement!
     const box = text.getBBox(), matrix = text.parentElement!.getAttribute('transform')!.match(/translate\(([^ ]+)/)!

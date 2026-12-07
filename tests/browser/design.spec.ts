@@ -77,11 +77,11 @@ test('map controls, replay time and analysis results expose accessible state wit
   const sockets = await openApp(page)
   sockets.values().next().value!.send(JSON.stringify({ tag: 'T0', ts: '2026-09-13T12:00:00Z', x: 1, y: 2, quality: 0.1, n_anchors: 4 }))
   const map = page.getByRole('group', { name: /posiciones/ })
-  const marker = map.getByRole('button', { name: 'Seleccionar T0', exact: true })
+  const marker = map.getByRole('button', { name: 'Seleccionar T0 · Ana', exact: true })
   await marker.focus()
   await marker.press('Space')
   await expect(marker).toHaveAttribute('aria-pressed', 'true')
-  expect(await page.locator('.tag-pulse').evaluate(node => getComputedStyle(node).animationName)).toBe('none')
+  expect(await page.locator('.tag-ping').evaluate(node => getComputedStyle(node).display)).toBe('none')
   expect(await page.locator('.animate-pulse').evaluate(node => getComputedStyle(node).animationName)).toBe('none')
   await page.route('**/positions/*', route => route.fulfill({ json: [0, 5, 10].map(second => ({
     ts: new Date(Date.parse('2026-09-13T11:59:00Z') + second * 1000).toISOString(), x: second / 5, y: 2, quality: 0.1, n_anchors: 4,
@@ -283,7 +283,7 @@ for (const theme of ['light', 'dark']) {
     }
     await audit('empty')
     sockets.values().next().value!.send(JSON.stringify({ tag: 'T0', ts: await page.evaluate(() => new Date().toISOString()), x: 3, y: 2, quality: 0.1, n_anchors: 4 }))
-    await expect(page.getByRole('button', { name: 'Seleccionar T0', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Seleccionar T0 · Ana', exact: true })).toBeVisible()
     await audit('live')
     await page.clock.runFor(11000)
     await audit('stale')
@@ -430,7 +430,7 @@ for (const width of [320, 390, 640]) {
     await page.setViewportSize({ width, height: 844 })
     const sockets = await openApp(page)
     sockets.values().next().value!.send(JSON.stringify({ tag: 'T0', ts: '2026-09-13T12:00:00Z', x: 3, y: 2, quality: 0.1, n_anchors: 4 }))
-    await expect(page.getByRole('button', { name: 'Seleccionar T0', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Seleccionar T0 · Ana', exact: true })).toBeVisible()
     await page.locator('.filter-summary').click()
     const bounds = await page.locator('svg').boundingBox()
     expect(bounds!.y).toBeLessThan(width === 320 ? 540 : 500)

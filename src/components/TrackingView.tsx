@@ -183,13 +183,14 @@ export function LiveMap({ loading, heat }: { loading: boolean; heat: Heatmap | n
   const select = useStore(s => s.select)
   const { status, live, freshLive, now } = useLivePositions()
   const tagIds = useMemo(() => tags.map(t => t.id), [tags])
-  const freshTrails = Object.fromEntries(Object.entries(trails).filter(([tag]) => tag in freshLive))
+  const tagNames = useMemo(() => Object.fromEntries(tags.map(t => [t.id, t.employee?.trim() || t.id])), [tags])
+  const selectedTrail = selectedTag && selectedTag in freshLive ? trails[selectedTag] : null
   return <MapCard mode="live" loading={loading} heat={heat} emptyState={Object.keys(live).length === 0 && (
     <div className="map-message" role="status"><strong>{status === 'connecting' ? 'Conectando con el sistema' : 'Esperando posiciones válidas'}</strong>
       <span>{status === 'connecting' ? 'El plano se actualizará cuando el backend esté disponible.' : 'Los tags aparecerán aquí cuando lleguen nuevas medidas.'}</span></div>
   )}>
-    <FloorPlan anchors={anchors} live={live} freshTags={Object.keys(freshLive)} now={now} trails={freshTrails}
-      tagIds={tagIds} selectedTag={selectedTag} onSelect={select} mode="live" heat={heat} />
+    <FloorPlan anchors={anchors} live={live} freshTags={Object.keys(freshLive)} now={now} trails={selectedTrail && selectedTag ? { [selectedTag]: selectedTrail } : {}}
+      tagIds={tagIds} tagNames={tagNames} selectedTag={selectedTag} onSelect={select} mode="live" heat={heat} />
   </MapCard>
 }
 
