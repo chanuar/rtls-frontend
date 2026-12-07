@@ -15,15 +15,23 @@ async function openApp(page: Page) {
   const sockets = new Set<WebSocketRoute>()
   await page.routeWebSocket('**/ws/positions', socket => { sockets.add(socket); socket.onClose(() => sockets.delete(socket)) })
   await page.goto('/')
-  if (!await page.locator('.sidebar details').evaluate(node => (node as HTMLDetailsElement).open)) {
-    await page.locator('.filter-summary').click()
-  }
-  await expect(page.getByRole('button', { name: /Ana/ })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Personas' }).getByRole('button', { name: /Ana/ })).toBeVisible()
+  return sockets
+}
+
+async function settle(page: Page) {
+  await page.evaluate(() => Promise.all(document.getAnimations()
+    .filter(a => a.effect?.getComputedTiming().iterations !== Infinity).map(a => a.finished.catch(() => null))))
+}
+
+async function openReplay(page: Page) {
+  const sockets = await openApp(page)
+  await page.getByRole('button', { name: 'Reproducción', exact: true }).click()
   return sockets
 }
 
 test('native dates expose labels, accept keyboard changes and send local ranges as UTC', async ({ page }) => {
-  await openApp(page)
+  await openReplay(page)
   const start = page.getByLabel('Desde', { exact: true }), end = page.getByLabel('Hasta', { exact: true })
   await start.fill('2026-08-31T23:30')
   await end.fill('2026-09-01T00:30')
@@ -51,7 +59,7 @@ test('native dates expose labels, accept keyboard changes and send local ranges 
 })
 
 test('partial date edits remain editable and impossible local dates cannot be submitted', async ({ page }) => {
-  await openApp(page)
+  await openReplay(page)
   const start = page.getByLabel('Desde', { exact: true })
   test.skip(await start.evaluate(node => (node as HTMLInputElement).type !== 'text'), 'This engine provides a native date picker; the preceding test covers it.')
   await start.fill('')
@@ -82,7 +90,6 @@ test('map controls, replay time and analysis results expose accessible state wit
   await marker.press('Space')
   await expect(marker).toHaveAttribute('aria-pressed', 'true')
   expect(await page.locator('.tag-ping').evaluate(node => getComputedStyle(node).display)).toBe('none')
-  expect(await page.locator('.animate-pulse').evaluate(node => getComputedStyle(node).animationName)).toBe('none')
   await page.route('**/positions/*', route => route.fulfill({ json: [0, 5, 10].map(second => ({
     ts: new Date(Date.parse('2026-09-13T11:59:00Z') + second * 1000).toISOString(), x: second / 5, y: 2, quality: 0.1, n_anchors: 4,
   })) }))
@@ -92,6 +99,7 @@ test('map controls, replay time and analysis results expose accessible state wit
   await slider.focus()
   await slider.press('End')
   await expect(slider).toHaveAttribute('aria-valuetext', /13 de septiembre de 2026.*12:59:10/)
+  expect(await page.locator('.tag-pulse').evaluate(node => getComputedStyle(node).animationName)).toBe('none')
   await page.getByRole('button', { name: 'Análisis', exact: true }).click()
   await page.getByRole('button', { name: 'Analizar periodo' }).click()
   await expect(page.getByRole('status').filter({ hasText: 'Análisis finalizado' })).toContainText('2 tags, 6 muestras')
@@ -101,12 +109,11 @@ test('map controls, replay time and analysis results expose accessible state wit
 })
 
 test('multi-day replay and signal gaps display both local dates', async ({ page }) => {
-  await openApp(page)
+  await openReplay(page)
   await page.getByRole('button', { name: '7 días', exact: true }).click()
   const samples = [...Array.from({ length: 11 }, (_, i) => new Date(Date.parse('2026-09-08T12:00:00Z') + i * 5000).toISOString()), '2026-09-09T12:00:00Z']
     .map(ts => ({ ts, x: 1, y: 2, quality: 0.1, n_anchors: 4 }))
   await page.route('**/positions/*', route => route.fulfill({ json: samples }))
-  await page.getByRole('button', { name: 'Reproducción', exact: true }).click()
   await page.getByRole('button', { name: 'Cargar jornada', exact: true }).click()
   await expect(page.getByText('8/9/26, 13:00:00', { exact: true })).toBeVisible()
   await expect(page.getByText('9/9/26, 13:00:00', { exact: true })).toBeVisible()
@@ -121,10 +128,11 @@ test('themes follow the system, persist explicit choices and apply before React 
   await openApp(page)
   const select = page.getByRole('combobox', { name: 'Tema' })
   await expect(select).toHaveValue('system')
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(18, 22, 29)')
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(20, 20, 21)')
   await page.emulateMedia({ colorScheme: 'light' })
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(245, 246, 248)')
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(244, 244, 243)')
   await select.selectOption('dark')
+  await page.getByRole('button', { name: 'Reproducción', exact: true }).click()
   await expect(page.getByLabel('Desde', { exact: true })).toHaveCSS('color-scheme', 'dark')
   await page.reload()
   await expect(select).toHaveValue('dark')
@@ -134,18 +142,17 @@ test('themes follow the system, persist explicit choices and apply before React 
   await page.unroute('**/src/main.tsx')
   await page.reload()
   await select.selectOption('system')
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(245, 246, 248)')
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(244, 244, 243)')
 })
 
 test('history summary identifies the local period and observed coverage without live metrics', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await openApp(page)
+  await openReplay(page)
   await page.getByLabel('Desde', { exact: true }).fill('2026-09-12T23:55')
   await page.getByLabel('Hasta', { exact: true }).fill('2026-09-13T13:00')
   await page.route('**/positions/*', route => route.fulfill({ json: [0, 5, 1200, 1205].map(second => ({
     ts: new Date(Date.parse('2026-09-13T10:00:00Z') + second * 1000).toISOString(), x: 1, y: 2, quality: 0.1, n_anchors: 4,
   })) }))
-  await page.getByRole('button', { name: 'Reproducción', exact: true }).click()
   const summary = page.getByRole('group', { name: 'Resumen del histórico' })
   await expect(summary).toContainText('Sin histórico cargado')
   await page.getByRole('button', { name: 'Cargar jornada', exact: true }).click()
@@ -155,11 +162,9 @@ test('history summary identifies the local period and observed coverage without 
   await expect(summary).toContainText('12/9/26, 23:55')
   await expect(summary.locator('time').first()).toHaveAttribute('datetime', '2026-09-12T22:55:00.000Z')
   await expect(page.getByRole('group', { name: 'Resumen del sistema' })).toHaveCount(0)
-  await page.locator('.filter-summary').click()
   await expect(summary).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
   await page.screenshot({ path: 'tmp/history-summary-mobile.png', fullPage: true })
-  await page.locator('.filter-summary').click()
   await page.getByRole('button', { name: /Luis/ }).click()
   await expect(summary).toContainText('Luis')
   await expect(summary).toContainText('Sin histórico cargado')
@@ -169,7 +174,7 @@ test('history summary identifies the local period and observed coverage without 
 })
 
 test('heatmap scale reports each response maximum and distinguishes an empty layer', async ({ page }) => {
-  await openApp(page)
+  await openReplay(page)
   let count = 20
   await page.route('**/heatmap?*', route => route.fulfill({ json: { cell: 0.5, bins: count ? [{ cx: 4, cy: 10, count }] : [] } }))
   await page.getByRole('checkbox', { name: 'Mapa de calor del periodo' }).check()
@@ -189,9 +194,9 @@ test('theme selection remains usable when local storage is blocked', async ({ pa
   })
   await openApp(page)
   await page.getByRole('combobox', { name: 'Tema' }).selectOption('dark')
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(18, 22, 29)')
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(20, 20, 21)')
   await page.getByRole('combobox', { name: 'Tema' }).selectOption('light')
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(245, 246, 248)')
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(244, 244, 243)')
   expect(errors).toEqual([])
 })
 
@@ -277,6 +282,7 @@ for (const theme of ['light', 'dark']) {
     })
     for (const { token, ratio } of contrast) expect(ratio, token).toBeGreaterThanOrEqual(token.startsWith('map-') ? 3 : 4.5)
     async function audit(state: string) {
+      await settle(page)
       const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()
       expect(result.violations.map(v => ({ id: v.id, nodes: v.nodes.map(n => ({ target: n.target, reason: n.failureSummary })) })), state).toEqual([])
       await page.screenshot({ path: `tmp/design-${theme}-${state}.png`, fullPage: true })
@@ -317,7 +323,6 @@ for (const width of [1440, 1024, 390]) {
     await page.setViewportSize({ width, height: 960 })
     await page.emulateMedia({ reducedMotion: 'reduce' })
     const sockets = await openApp(page)
-    if (width < 801) await page.locator('.filter-summary').click()
     for (const [tag, x] of [['T0', 0.1], ['T1', 27.8]] as const) {
       sockets.values().next().value!.send(JSON.stringify({ tag, ts: '2026-09-13T12:00:00Z', x, y: 2, quality: 0.1, n_anchors: 4 }))
     }
@@ -328,7 +333,7 @@ for (const width of [1440, 1024, 390]) {
     expect(Math.min(...textSizes)).toBeGreaterThan(11.8)
     await page.getByRole('button', { name: 'Ver detalle' }).click()
     await expect(page.locator('.map-stage')).toHaveAttribute('data-view', 'detail')
-    expect(await page.locator('svg').evaluate(node => node.clientWidth)).toBeGreaterThan(1800)
+    expect(await page.locator('svg.floor-plan').evaluate(node => node.clientWidth)).toBeGreaterThan(1800)
     const tag = page.getByRole('button', { name: /^Seleccionar T1/ })
     await page.getByRole('region', { name: 'Plano desplazable' }).focus()
     await page.keyboard.press('Tab')
@@ -343,20 +348,21 @@ for (const width of [1440, 1024, 390]) {
     await page.screenshot({ path: `tmp/design-detail-${width}.png`, fullPage: true })
     await page.getByRole('button', { name: 'Ajustar plano' }).click()
     await expect(page.locator('.map-stage')).toHaveAttribute('data-view', 'fit')
-    expect(await page.locator('svg').evaluate(node => node.clientWidth)).toBeLessThan(width)
+    expect(await page.locator('svg.floor-plan').evaluate(node => node.clientWidth)).toBeLessThan(width)
     await page.screenshot({ path: `tmp/design-fit-${width}.png`, fullPage: true })
   })
 }
 
-test('mobile filters precede the map in visual and keyboard order', async ({ page }) => {
+test('mobile replay controls precede the map in visual and keyboard order', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await openApp(page)
-  const sidebar = await page.getByRole('complementary').boundingBox()
-  const main = await page.getByRole('main').boundingBox()
-  expect(sidebar!.y + sidebar!.height).toBeLessThanOrEqual(main!.y)
+  await openReplay(page)
+  const controls = await page.getByRole('group', { name: 'Tag' }).boundingBox()
+  const map = await page.getByRole('region', { name: 'Plano desplazable' }).boundingBox()
+  expect(controls!.y + controls!.height).toBeLessThanOrEqual(map!.y)
   const tag = page.getByRole('button', { name: /Luis/ })
   await tag.focus()
   await tag.press('Enter')
+  await expect(tag).toHaveAttribute('aria-pressed', 'true')
   await tag.press('Tab')
   await expect(page.getByRole('button', { name: 'Hoy', exact: true })).toBeFocused()
   await page.keyboard.press('Tab')
@@ -375,20 +381,12 @@ test('mobile filters precede the map in visual and keyboard order', async ({ pag
   const request = page.waitForRequest('**/positions/T1?*')
   await load.press('Enter')
   await request
+  await expect(page.getByRole('slider')).toBeVisible()
   await load.press('Tab')
-  await expect(page.getByRole('checkbox')).toBeFocused()
-  await page.keyboard.press('Tab')
-  await expect(page.getByRole('button', { name: 'Ver histórico', exact: true })).toBeFocused()
+  await expect(page.getByRole('checkbox', { name: 'Mapa de calor del periodo' })).toBeFocused()
   await page.keyboard.press('Tab')
   await expect(page.getByRole('button', { name: 'Ajustar plano' })).toBeFocused()
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
-  await page.locator('.filter-summary').focus()
-  await page.keyboard.press('Enter')
-  await expect(page.getByRole('button', { name: /Luis/ })).toBeHidden()
-  await page.keyboard.press('Tab')
-  await expect(page.getByRole('button', { name: 'Ver histórico', exact: true })).toBeFocused()
-  await page.keyboard.press('Tab')
-  await expect(page.getByRole('button', { name: 'Ajustar plano' })).toBeFocused()
 })
 
 test('fit shows the entire plan in both dimensions without shrinking labels or selection targets', async ({ page }) => {
@@ -419,7 +417,7 @@ test('fit shows the entire plan in both dimensions without shrinking labels or s
     expect(Math.min(...sizes)).toBeGreaterThan(11.8)
     await page.screenshot({ path: `tmp/fit-both-dimensions-${process.env.TEST_LAYOUT ?? 'false'}-${viewport.width}.png`, fullPage: true })
     await page.getByRole('button', { name: 'Ver detalle' }).click()
-    await expect.poll(() => page.locator('svg').evaluate(node =>
+    await expect.poll(() => page.locator('svg.floor-plan').evaluate(node =>
       Math.abs(node.clientWidth - (node as SVGSVGElement).viewBox.baseVal.width))).toBeLessThan(1)
     await page.getByRole('button', { name: 'Ajustar plano' }).click()
   }
@@ -431,16 +429,16 @@ for (const width of [320, 390, 640]) {
     const sockets = await openApp(page)
     sockets.values().next().value!.send(JSON.stringify({ tag: 'T0', ts: '2026-09-13T12:00:00Z', x: 3, y: 2, quality: 0.1, n_anchors: 4 }))
     await expect(page.getByRole('button', { name: 'Seleccionar T0 · Ana', exact: true })).toBeVisible()
-    await page.locator('.filter-summary').click()
-    const bounds = await page.locator('svg').boundingBox()
-    expect(bounds!.y).toBeLessThan(width === 320 ? 540 : 500)
+    const bounds = await page.locator('svg.floor-plan').boundingBox()
+    expect(bounds!.y).toBeLessThan(700)
     expect(bounds!.width / bounds!.height).toBeCloseTo(29.4 / 7.26, 1)
     await expect(page.getByRole('button', { name: 'Ver detalle' })).toBeVisible()
     await expect(page.getByRole('combobox', { name: 'Tema' })).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
     await page.screenshot({ path: `tmp/mobile-compact-${width}.png`, fullPage: true })
     await page.clock.runFor(11000)
-    expect((await page.locator('svg').boundingBox())!.y).toBeLessThan(550)
+    const stale = (await page.locator('svg.floor-plan').boundingBox())!
+    expect(stale.y).toBeLessThan(700)
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
   })
 }
@@ -449,10 +447,9 @@ for (const width of [320, 640]) {
   test(`controls and map reflow at ${width} CSS pixels`, async ({ page }) => {
     await page.setViewportSize({ width, height: 720 })
     await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' })
-    await openApp(page)
+    await openReplay(page)
     await expect(page.getByLabel('Desde', { exact: true })).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
-    await page.locator('.filter-summary').click()
     await page.getByRole('button', { name: 'Ver detalle' }).click()
     const stage = page.getByRole('region', { name: 'Plano desplazable' })
     await stage.focus()
@@ -461,7 +458,8 @@ for (const width of [320, 640]) {
     await expect.poll(() => stage.evaluate(node => node.scrollLeft)).toBeGreaterThan(0)
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
     await page.screenshot({ path: `tmp/design-reflow-${width}.png`, fullPage: true })
-    const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()
+    await settle(page)
+      const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()
     expect(result.violations.map(v => ({ id: v.id, targets: v.nodes.map(n => n.target) }))).toEqual([])
   })
 }
@@ -481,7 +479,8 @@ for (const theme of ['light', 'dark']) {
       for (const width of [1440, 390, 320]) {
         await page.setViewportSize({ width, height: 960 })
         expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
-        const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()
+        await settle(page)
+      const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()
         expect(result.violations.map(v => ({ id: v.id, targets: v.nodes.map(n => n.target) }))).toEqual([])
         await page.screenshot({ path: `tmp/${file}-${theme}-${width}.png`, fullPage: true })
       }
