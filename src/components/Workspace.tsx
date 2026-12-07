@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { TEST_LAYOUT } from '../config'
 import { useStore } from '../store'
 import { InsightsPage } from './Insights'
-import { PeriodPicker, todayPeriod, isValidPeriod, type Period } from './PeriodPicker'
-import { ReplayStats } from './Stats'
-import { TagList, SelectedLiveInfo, Overview, HistoryOverview, LiveMap, ReplayMap } from './TrackingView'
+import { todayPeriod, type Period } from './PeriodPicker'
+import { PlanPage } from './PlanPage'
+import { ReplayProvider } from './Replay'
 import type { Mode, Page } from '../types'
 import { useHistory } from './useHistory'
 import { SignalDiagnostics } from './SignalDiagnostics'
@@ -17,136 +16,42 @@ export function Workspace({ page, onNavigate }: { page: Page; onNavigate: (page:
   const [mode, setMode] = useState<Mode>('live')
   const [showHeat, setShowHeat] = useState(false)
   const [period, setPeriod] = useState<Period>(todayPeriod)
-  const [filtersOpen, setFiltersOpen] = useState(() => window.matchMedia('(min-width: 801px)').matches)
   const title = useRef<HTMLHeadingElement>(null)
   const main = useRef<HTMLElement>(null)
   const previousPage = useRef(page)
 
   const history = useHistory({ selectedTag, period, demo, showHeat })
-  const { historyLoaded, trajectory, heat, heatError, heatLoading, loading, loadError, historyMessage, stats, loadRange } = history
   const tagIds = useMemo(() => tags.map((t) => t.id), [tags])
+  const tag = tags.find(t => t.id === selectedTag)
   useEffect(() => {
     if (previousPage.current !== page) main.current?.querySelector<HTMLElement>('h2')?.focus()
     previousPage.current = page
   }, [page])
+  const previousMode = useRef(mode)
+  useEffect(() => {
+    if (previousMode.current !== mode) title.current?.focus()
+    previousMode.current = mode
+  }, [mode])
   function openMap(nextMode: Mode) {
     setMode(nextMode)
     onNavigate('plan')
   }
 
   return (
-      <div className="workspace">
-        <aside className="sidebar" aria-label="Filtros y detalle del tag">
-          <details open={filtersOpen} onToggle={event => setFiltersOpen(event.currentTarget.open)}>
-          <summary className="filter-summary">Filtros y estado <span>{selectedTag ?? 'Sin tag'}</span></summary>
-          <div className="sidebar-content">
-          {page === 'plan' && (
-            <div className="grid grid-cols-2 gap-1 rounded-md border border-line bg-panel p-1">
-              {(['live', 'replay'] as const).map((m) => (
-                <button
-                  key={m}
-                  onClick={() => setMode(m)}
-                  aria-pressed={mode === m}
-                  className={`rounded px-2 py-1.5 text-[13px] ${
-                    mode === m ? 'bg-accent/15 text-accent' : 'text-muted hover:text-fg'
-                  }`}
-                >
-                  {m === 'live' ? 'En vivo' : 'Reproducción'}
-                </button>
-              ))}
-            </div>
-          )}
-
-          <TagList page={page} mode={mode} />
-
-          <section>
-            <p className="section-label">Periodo</p>
-            <PeriodPicker value={period} onChange={setPeriod} />
-            {page !== 'insights' && (
-              <>
-                <button
-                  onClick={() => void loadRange()}
-                  disabled={loading || !selectedTag || !isValidPeriod(period)}
-                  className="primary-button mt-3 w-full"
-                >
-                  {loading ? 'Cargando…' : 'Cargar jornada'}
-                </button>
-                {loadError && <p role="alert" className="mt-2 text-[13px] text-warn">{loadError}</p>}
-              </>
-            )}
-          </section>
-
-          {page === 'plan' && (
-            <>
-              <section>
-                <p className="section-label">Capas</p>
-                <label className="flex min-h-8 cursor-pointer items-center gap-2 text-[13px]">
-                  <input
-                    type="checkbox"
-                    checked={showHeat}
-                    onChange={(e) => setShowHeat(e.target.checked)}
-                    className="accent-accent"
-                  />
-                  Mapa de calor del periodo
-                </label>
-                {showHeat && heatError && <p role="alert" className="mt-1 text-[13px] text-warn">Mapa de calor: {heatError}</p>}
-                {heatLoading && <p role="status" className="mt-1 text-[13px] text-muted">Cargando mapa de calor…</p>}
-                {showHeat && !heat && !heatLoading && !heatError && (
-                  <p className="mt-1 text-[13px] text-muted">Pulsa «Cargar jornada» para generarlo.</p>
-                )}
-              </section>
-
-              <section className="detail-card">
-                <p className="section-label">
-                  {mode === 'live' ? (selectedTag ? `Estado de ${selectedTag}` : 'Estado del tag') : 'Estadísticas de la jornada'}
-                </p>
-                {mode === 'live' ? <SelectedLiveInfo /> : <ReplayStats stats={stats} emptyMessage={historyMessage} />}
-              </section>
-            </>
-          )}
-
-          <p className="sidebar-footnote">
-            Las posiciones se muestran en metros. Una conexión activa no garantiza que haya medidas recientes.
-          </p>
-          </div>
-          </details>
-        </aside>
-
-        <main ref={main} className="main-content">
-          {page === 'plan' ? (
-            <>
-              <div className="workspace-title">
-                <div><p className="eyebrow">{mode === 'live' ? 'Localización · En vivo' : 'Localización · Histórico'}</p>
-                  <h2 ref={title} tabIndex={-1}>{mode === 'live' ? 'Posiciones actuales' : 'Recorrido del periodo'}</h2>
-                  <p className="workspace-description">{mode === 'live' ? 'Consulta los tags y su última posición válida.' : 'Selecciona un tag y carga el periodo que quieras explorar.'}</p>
-                </div>
-                <span className="layout-badge">{TEST_LAYOUT ? 'Área de prueba' : 'Planta principal'}</span>
-              </div>
-              {mode === 'live' ? <Overview /> : <HistoryOverview tag={tags.find(t => t.id === selectedTag)} period={period}
-                sampleCount={historyLoaded ? trajectory.length : null} durationS={historyLoaded ? stats?.durationS ?? 0 : null} />}
-              {mode === 'live' && <div role="status" className={loading || historyLoaded ? 'flex flex-wrap items-center justify-between gap-3 rounded-md border border-line bg-panel p-3 text-[13px]' : 'sr-only'}>
-                {loading ? 'Cargando jornada…' : historyLoaded && <>
-                  <p>{trajectory.length === 0 ? historyMessage : `Histórico cargado de ${selectedTag}: ${trajectory.length} ${trajectory.length === 1 ? 'muestra' : 'muestras'}.`}</p>
-                  {trajectory.length > 0 && <button type="button" className="primary-button" onClick={() => {
-                    setMode('replay')
-                    title.current?.focus()
-                  }}>Ver histórico</button>}
-                </>}
-              </div>}
-              {mode === 'live' && <LiveMap loading={loading} heat={showHeat ? heat : null} />}
-            </>
-          ) : page === 'signal' ? (
-            <SignalDiagnostics tag={tags.find(t => t.id === selectedTag)} period={period} history={history} />
-          ) : page === 'tag' ? (
-            <TagProfile tag={tags.find(t => t.id === selectedTag)} period={period} history={history}
-              onOpenMap={openMap} onOpenSignal={() => onNavigate('signal')} />
-          ) : (
-            <InsightsPage key={JSON.stringify([period.start.getTime(), period.end.getTime(), demo, tagIds])}
-              status={demo ? 'demo' : 'online'} tags={tags} tagIds={tagIds} period={period} />
-          )}
-          <ReplayMap active={page === 'plan' && mode === 'replay'} samples={trajectory}
-            loading={loading} heat={showHeat ? heat : null} emptyMessage={historyMessage} />
-        </main>
-      </div>
+    <ReplayProvider samples={history.trajectory} active={page === 'plan' && mode === 'replay'}>
+    <main ref={main} className="main-content" key={page}>
+      {page === 'plan' ? (
+        <PlanPage mode={mode} setMode={setMode} period={period} setPeriod={setPeriod} history={history}
+          showHeat={showHeat} setShowHeat={setShowHeat} titleRef={title} />
+      ) : page === 'signal' ? (
+        <SignalDiagnostics tag={tag} period={period} setPeriod={setPeriod} history={history} />
+      ) : page === 'tag' ? (
+        <TagProfile tag={tag} period={period} setPeriod={setPeriod} history={history}
+          onOpenMap={openMap} onOpenSignal={() => onNavigate('signal')} />
+      ) : (
+        <InsightsPage status={demo ? 'demo' : 'online'} tags={tags} tagIds={tagIds} period={period} setPeriod={setPeriod} />
+      )}
+    </main>
+    </ReplayProvider>
   )
 }

@@ -4,7 +4,7 @@ Follow a tag across a pharmacy in real time, then rewind its route. This React a
 
 [Run the browser demo](#run-the-browser-demo) · [Connect the positioning engine](#connect-the-positioning-engine)
 
-![The Spanish replay view in demo mode. A tag’s route crosses the pharmacy floor plan over a heatmap, with the playback timeline below and period filters on the left.](docs/replay.jpg)
+![The Spanish replay view in demo mode. A tag’s route crosses the pharmacy floor plan over a green heatmap, with the tag and period controls above and the playback slider below.](docs/replay.jpg)
 
 ## Run the browser demo
 
@@ -15,15 +15,15 @@ npm ci
 npm run dev
 ```
 
-Open [the local floor plan](http://localhost:5173). The **DEMO** badge identifies the browser simulation, which has three tags and six anchors. The controls are in Spanish.
+Open [the local floor plan](http://localhost:5173). The **Datos de demostración** badge identifies the browser simulation, which has three tags and six anchors. The controls are in Spanish.
 
 ### Replay the route in the screenshot
 
-1. Open **Plano**, choose **Reproducción** and select a tag. Set the period and press **Cargar jornada**.
+1. Open **Plano**, choose **Reproducción** and pick a tag above the map. Set the period and press **Cargar jornada**.
 2. Drag the playback slider to follow the tag. Switch from **Ajustar plano** to **Ver detalle** to inspect individual zones. Gaps longer than ten seconds break the route.
-3. Enable **Mapa de calor del periodo** to see how many position samples fell in each half-metre cell. Use the sidebar’s **Tiempo por zona** for time spent in each zone.
+3. Enable **Mapa de calor del periodo** to see how many position samples fell in each half-metre cell. **Estadísticas de la jornada**, under the map, shows distance, stops and time spent in each zone.
 
-For live tracking, choose **En vivo** and select a tag to see its trail. **Diagnóstico** shows how many anchors contributed and how closely the measured ranges fit the estimated position. **Ficha del tag** summarizes activity and signal coverage for the selected tag.
+For live tracking, choose **En vivo**. The map names each person and counts who is in each zone; pick someone under **Personas** to follow their trail, and use the timeline under the map to rewind the last 30 minutes. **Diagnóstico** shows how many anchors contributed and how closely the measured ranges fit the estimated position. **Ficha del tag** summarizes activity and signal coverage for the selected tag.
 
 ## Connect the positioning engine
 

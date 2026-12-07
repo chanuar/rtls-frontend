@@ -1,5 +1,5 @@
 import { memo, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { ENTRANCE, FLOOR, TEST_LAYOUT, ZONES, qualityLevel, tagColor } from '../config'
+import { ENTRANCE, FLOOR, TEST_LAYOUT, ZONES, qualityLevel, tagColor, zoneAt } from '../config'
 import type { Anchor, HeatBin, LivePosition, Sample } from '../types'
 import { isContinuous } from '../lib/trajectory'
 import { heatColor, heatAlpha, maxHeatCount } from '../lib/heatmap'
@@ -17,6 +17,9 @@ interface Props {
   now?: number
   trails: Record<string, Sample[]>
   tagIds: string[]
+  tagNames?: Record<string, string>
+  scrubbing?: boolean
+  distances?: boolean
   selectedTag: string | null
   onSelect: (tag: string) => void
   mode: 'live' | 'replay'
@@ -27,6 +30,12 @@ interface Props {
 }
 
 const QUALITY_COLOR = { ok: 'var(--color-ok)', warn: 'var(--color-warn)', bad: 'var(--color-danger)' } as const
+
+function fmtAge(seconds: number) {
+  if (seconds < 60) return `${seconds} s`
+  if (seconds < 3600) return `${Math.floor(seconds / 60)} min`
+  return `${Math.floor(seconds / 3600)} h ${Math.floor((seconds % 3600) / 60)} min`
+}
 
 const TagLabel = memo(function TagLabel({ label, color, markerX, mapWidth, scale }: {
   label: string; color: string; markerX: number; mapWidth: number; scale: number
@@ -45,12 +54,12 @@ const TagLabel = memo(function TagLabel({ label, color, markerX, mapWidth, scale
   </text>
 })
 
-function LiveTagMarker({ pos, stale, now, selected, tagIds, onSelect, map }: {
-  pos: LivePosition; stale: boolean; now: number; selected: boolean; tagIds: string[]; onSelect: (tag: string) => void
+function LiveTagMarker({ pos, name, stale, now, selected, ping, tagIds, onSelect, map }: {
+  pos: LivePosition; name: string; stale: boolean; now: number; selected: boolean; ping: boolean; tagIds: string[]; onSelect: (tag: string) => void
   map: { x: number; y: number; width: number; pixelWidth: number; scale: number }
 }) {
   const age = Math.max(0, Math.floor((now - Date.parse(pos.ts)) / 1000))
-  const label = stale ? `${pos.tag} · Última posición · hace ${age} s` : pos.tag
+  const label = stale ? `${name} · Última posición · hace ${fmtAge(age)}` : name
   const color = stale ? 'var(--color-muted)' : tagColor(pos.tag, tagIds)
   const q = stale ? 'var(--color-warn)' : QUALITY_COLOR[qualityLevel(pos.quality)]
   return (
@@ -58,7 +67,7 @@ function LiveTagMarker({ pos, stale, now, selected, tagIds, onSelect, map }: {
       onClick={() => onSelect(pos.tag)}
       role="button"
       tabIndex={0}
-      aria-label={`Seleccionar ${label}`}
+      aria-label={`Seleccionar ${pos.tag}${name === pos.tag ? '' : ` · ${name}`}${stale ? ` · Última posición · hace ${fmtAge(age)}` : ''}`}
       aria-pressed={selected}
       onFocus={event => event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })}
       onKeyDown={(event) => {
@@ -67,17 +76,18 @@ function LiveTagMarker({ pos, stale, now, selected, tagIds, onSelect, map }: {
           onSelect(pos.tag)
         }
       }}
-      style={{ cursor: 'pointer', transition: 'transform 0.9s linear' }}
+      className="tag-marker"
       transform={`translate(${map.x} ${map.y})`}
     >
       <g transform={`scale(${map.scale})`}>
       <circle className="tag-hit-target" r={16} fill="transparent" />
       <circle className="tag-focus-ring" r={17} fill="none" stroke="var(--color-fg)" strokeWidth={2} />
-      {selected && !stale && <circle className="tag-pulse" r={9} fill="none" stroke={color} strokeWidth={1.5} />}
+      {selected && !stale && <circle className="tag-halo" r={22} fill={color} />}
+      {ping && !stale && <circle key={pos.ts} className="tag-ping" r={8} fill="none" stroke={color} strokeWidth={1.5} />}
       <circle r={selected ? 8 : 6.5} fill={color} stroke="var(--map-background)" strokeWidth={2} />
       <circle r={selected ? 11.5 : 10} fill="none" stroke={q} strokeWidth={1.5} opacity={0.9} strokeDasharray={stale ? "3 3" : undefined} />
       </g>
-      <TagLabel label={map.pixelWidth < 600 ? pos.tag : map.scale > 1.5 ? (stale ? `${pos.tag} · Sin actualizar` : pos.tag) : label}
+      <TagLabel label={map.pixelWidth < 600 ? pos.tag : map.scale > 1.5 ? (stale ? `${name} · Sin actualizar` : name) : label}
         color={color} markerX={map.x} mapWidth={map.width} scale={map.scale} />
       <title>{`${pos.tag} · (${pos.x.toFixed(2)}, ${pos.y.toFixed(2)}) m · rms ${pos.quality.toFixed(2)} m · ${pos.n_anchors} anchors`}</title>
     </g>
@@ -137,12 +147,31 @@ export function FloorPlan(p: Props) {
   const heatId = `heat-${useId().replace(/:/g, '')}`
 
   const trailsToDraw = p.mode === 'live' ? p.trails : {}
+  const selectedLive = p.mode === 'live' && p.distances && p.selectedTag && (!p.freshTags || p.freshTags.includes(p.selectedTag))
+    ? p.live[p.selectedTag] : undefined
+  const distanceRays = useMemo(() => {
+    if (!selectedLive) return []
+    return p.anchors.map(a => ({ anchor: a, d: Math.hypot(a.x - selectedLive.x, a.y - selectedLive.y) }))
+      .sort((a, b) => a.d - b.d)
+      .slice(0, Math.max(3, Math.min(selectedLive.n_anchors, p.anchors.length)))
+  }, [selectedLive, p.anchors])
+  const occupancy = useMemo(() => {
+    const counts = new Map<string, number>()
+    if (p.mode !== 'live') return counts
+    for (const pos of Object.values(p.live)) {
+      if (p.freshTags && !p.freshTags.includes(pos.tag)) continue
+      const zone = zoneAt(pos.x, pos.y)
+      if (zone) counts.set(zone.id, (counts.get(zone.id) ?? 0) + 1)
+    }
+    return counts
+  }, [p.mode, p.live, p.freshTags])
 
   return (
     <svg
       ref={svg}
       viewBox={`0 0 ${W} ${H}`}
       className="floor-plan"
+      data-scrubbing={p.scrubbing || undefined}
       role="group"
       aria-label={TEST_LAYOUT ? 'Área de prueba con posiciones UWB' : 'Plano de la farmacia con posiciones de empleados'}
       style={{ '--plan-width': `${W}px` } as CSSProperties}
@@ -285,8 +314,26 @@ export function FloorPlan(p: Props) {
         ))
       })}
 
-      {ZONES.map((z) => z.w * SCALE / uiScale >= z.name.length * 8 + 16 && (
-        <text
+      {selectedLive && <g pointerEvents="none" aria-hidden="true">
+        {distanceRays.map(({ anchor, d }) => {
+          const mx = (X(anchor.x) + X(selectedLive.x)) / 2, my = (Y(anchor.y) + Y(selectedLive.y)) / 2
+          const text = `${d.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m`
+          return <g key={anchor.id}>
+            <line x1={X(anchor.x)} y1={Y(anchor.y)} x2={X(selectedLive.x)} y2={Y(selectedLive.y)}
+              stroke={tagColor(selectedLive.tag, p.tagIds)} strokeOpacity={0.7} strokeWidth={1.2 * uiScale} strokeDasharray={`${3 * uiScale} ${4 * uiScale}`} />
+            <rect x={mx - 30 * uiScale} y={my - 11 * uiScale} width={60 * uiScale} height={22 * uiScale} rx={6 * uiScale}
+              fill="var(--color-panel)" stroke="var(--color-line-2)" />
+            <text className="distance-label" x={mx} y={my + 4 * uiScale} textAnchor="middle" fill="var(--color-fg)" fontSize={12 * uiScale}>{text}</text>
+          </g>
+        })}
+      </g>}
+
+      {ZONES.map((z) => {
+        const count = occupancy.get(z.id) ?? 0
+        const detail = p.mode === 'live' ? (count ? ` · ${count} ${count === 1 ? 'persona' : 'personas'}` : ' · vacía') : ''
+        const fits = (text: string) => z.w * SCALE / uiScale >= text.length * 8 + 16
+        if (!fits(z.name)) return null
+        return <text
           key={z.id}
           className="map-label"
           pointerEvents="none"
@@ -295,12 +342,14 @@ export function FloorPlan(p: Props) {
           fill={hoverZone === z.id ? 'var(--color-accent)' : 'var(--color-muted)'}
           fontSize={13 * uiScale}
         >
-          {z.name}
+          <tspan fontWeight={count ? 600 : undefined} fill={count ? 'var(--color-fg)' : undefined}>{z.name}</tspan>
+          {detail && fits(z.name + detail) && <tspan>{detail}</tspan>}
         </text>
-      ))}
+      })}
 
       {p.mode === 'live' && Object.values(p.live).map(pos => (
-        <LiveTagMarker key={pos.tag} pos={pos} stale={p.freshTags !== undefined && !p.freshTags.includes(pos.tag)}
+        <LiveTagMarker key={pos.tag} pos={pos} name={p.tagNames?.[pos.tag] || pos.tag}
+          stale={p.freshTags !== undefined && !p.freshTags.includes(pos.tag)} ping={!p.scrubbing}
           now={p.now ?? Date.now()} selected={pos.tag === p.selectedTag} tagIds={p.tagIds} onSelect={p.onSelect}
           map={{ x: X(pos.x), y: Y(pos.y), width: W, pixelWidth: width, scale: uiScale }} />
       ))}

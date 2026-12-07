@@ -24,6 +24,15 @@ async function setup(page: Page) {
   return sockets
 }
 
+function pick(page: Page, id: string) {
+  return page.getByRole('group', { name: 'Tag' }).getByRole('button', { name: id, exact: true })
+}
+
+async function settle(page: Page) {
+  await page.evaluate(() => Promise.all(document.getAnimations()
+    .filter(a => a.effect?.getComputedTiming().iterations !== Infinity).map(a => a.finished.catch(() => null))))
+}
+
 test('analysis cancels abandoned periods and sibling requests after an error, then retries', async ({ page }) => {
   await setup(page)
   await page.evaluate(() => {
@@ -90,7 +99,7 @@ test('real React loads history, changes identity and cleans up StrictMode resour
   await page.getByRole('button', { name: 'Reproducción', exact: true }).click()
   await page.getByRole('button', { name: 'Cargar jornada', exact: true }).click()
   await expect(page.getByRole('slider', { name: 'Posición temporal' })).toBeVisible()
-  await page.getByRole('button', { name: 'T1 T1', exact: false }).click()
+  await pick(page, 'T1').click()
   await expect(page.getByRole('slider')).toHaveCount(0)
   await page.getByRole('button', { name: 'Análisis', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Analizar periodo' })).toBeVisible()
@@ -123,6 +132,7 @@ for (const resource of ['anchors', 'tags']) {
     const alert = page.getByRole('alert')
     await expect(alert).toContainText('Comprueba la conexión con el backend')
     const message = await alert.textContent()
+    await settle(page)
     const bounds = await page.getByRole('region', { name: 'Plano desplazable' }).boundingBox()
     hold = true
     for (let i = 0; i < 3; i++) {
@@ -182,7 +192,10 @@ test('catalogue refresh keeps a tag discovered while its older response is pendi
   await expect(page.getByRole('button', { name: /Ana/ })).toBeVisible()
   await expect(tag).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('button', { name: /T1 T1/ })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Reproducción', exact: true }).click()
+  await expect(pick(page, 'T2')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('button', { name: 'Cargar jornada', exact: true })).toBeEnabled()
+  await page.getByRole('button', { name: 'En vivo', exact: true }).click()
   await page.clock.runFor(5000)
   await expect(tag).toHaveAttribute('aria-pressed', 'true')
 })
@@ -221,7 +234,7 @@ test('history distinguishes idle, loading, empty, single-sample, ready and error
     release()
     await expect(page.getByRole('status').filter({ hasText: message })).toBeVisible()
     await expect(page.getByRole('slider')).toHaveCount(0)
-    await expect(page.getByRole('complementary')).not.toContainText('0 m')
+    await expect(page.getByRole('region', { name: 'Estadísticas de la jornada' })).not.toContainText('0 m')
   }
   await page.screenshot({ path: 'tmp/fix-single-sample.png', fullPage: true })
   count = 2
@@ -260,24 +273,23 @@ test('history and analysis accept microseconds and disable playback for a single
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
-test('loading history from live announces success and opens the existing result with keyboard focus', async ({ page }) => {
+test('a period loaded in replay feeds the live heatmap and keeps keyboard focus on mode changes', async ({ page }) => {
   await setup(page)
-  await page.getByRole('button', { name: 'Cargar jornada', exact: true }).click()
-  const confirmation = page.getByRole('status').filter({ hasText: 'Histórico cargado de T0: 3 muestras.' })
-  await expect(confirmation).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Posiciones actuales' })).toBeVisible()
   await page.getByRole('checkbox', { name: 'Mapa de calor del periodo' }).check()
-  await expect(page.getByRole('group', { name: 'Escala del mapa de calor' })).toContainText('Sin muestras')
-  await expect(confirmation).toBeVisible()
-  const open = page.getByRole('button', { name: 'Ver histórico', exact: true })
-  await open.focus()
-  await open.press('Enter')
+  await expect(page.getByText('El mapa de calor usa el periodo cargado')).toBeVisible()
+  const replay = page.getByRole('button', { name: 'Reproducción', exact: true })
+  await replay.focus()
+  await replay.press('Enter')
   await expect(page.getByRole('heading', { name: 'Recorrido del periodo' })).toBeFocused()
+  await page.getByRole('button', { name: 'Cargar jornada', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Recorrido de T0' })).toBeVisible()
   await expect(page.getByRole('slider')).toBeVisible()
   await page.getByRole('button', { name: 'En vivo', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Dónde está cada persona ahora' })).toBeFocused()
+  await expect(page.getByRole('group', { name: 'Escala del mapa de calor' })).toContainText('Sin muestras')
   await page.getByRole('button', { name: 'T1 T1', exact: false }).click()
-  await expect(confirmation).toHaveCount(0)
-  await expect(open).toHaveCount(0)
+  await expect(page.getByRole('group', { name: 'Escala del mapa de calor' })).toHaveCount(0)
+  await expect(page.getByText('El mapa de calor usa el periodo cargado')).toBeVisible()
 })
 
 test('history ignores an old response after changing tag or period', async ({ page }) => {
@@ -292,7 +304,7 @@ test('history ignores an old response after changing tag or period', async ({ pa
   await page.getByRole('button', { name: 'Reproducción', exact: true }).click()
   await page.getByRole('button', { name: 'Cargar jornada', exact: true }).click()
   await expect.poll(() => started).toBe(true)
-  await page.getByRole('button', { name: 'T1 T1', exact: false }).click()
+  await pick(page, 'T1').click()
   release()
   await page.getByRole('button', { name: 'Cargar jornada', exact: true }).click()
   await expect(page.getByRole('slider')).toBeVisible()
@@ -314,7 +326,7 @@ test('optional heatmap failure leaves history and replay available', async ({ pa
   await expect(page.getByRole('button', { name: 'Cargar jornada', exact: true })).toBeEnabled()
   await page.getByRole('button', { name: 'Reproducir jornada' }).click()
   await expect(page.getByRole('button', { name: 'Pausar reproducción' })).toBeVisible()
-  await page.getByRole('button', { name: 'T1 T1', exact: false }).click()
+  await pick(page, 'T1').click()
   await expect(page.getByRole('alert')).toHaveCount(0)
   await expect(page.getByRole('slider')).toHaveCount(0)
 })
@@ -327,11 +339,12 @@ test('a delayed heatmap cannot attach to a different tag or period', async ({ pa
     await new Promise<void>(resolve => { release = resolve })
     await route.fulfill({ status: 500 })
   })
+  await page.getByRole('button', { name: 'Reproducción', exact: true }).click()
   await page.getByRole('checkbox', { name: 'Mapa de calor del periodo' }).check()
   await page.getByRole('button', { name: 'Cargar jornada', exact: true }).click()
   await expect.poll(() => requested).toBe(true)
   await expect(page.getByRole('button', { name: 'Cargar jornada', exact: true })).toBeEnabled()
-  await page.getByRole('button', { name: 'T1 T1', exact: false }).click()
+  await pick(page, 'T1').click()
   await page.getByRole('button', { name: 'Ayer', exact: true }).click()
   const response = page.waitForResponse('**/heatmap?*')
   release()
@@ -418,7 +431,7 @@ test('freshness, recovery and label placement work in the real SVG', async ({ pa
   await send(27.5)
   const marker = page.locator('svg [role="button"]').first()
   await expect(marker).toHaveAttribute('aria-label', 'Seleccionar T0')
-  await expect(marker.locator('.tag-pulse')).toHaveCount(1)
+  await expect(marker.locator('.tag-halo')).toHaveCount(1)
   const original = await marker.getAttribute('transform')
   const measurements = await page.evaluate(() => (window as any).labelMeasurements)
   await page.clock.runFor(1000)
@@ -426,7 +439,7 @@ test('freshness, recovery and label placement work in the real SVG', async ({ pa
   await page.clock.runFor(11000)
   await expect(marker).toHaveAttribute('aria-label', /Última posición/)
   await expect(marker).toHaveAttribute('transform', original!)
-  await expect(marker.locator('.tag-pulse')).toHaveCount(0)
+  await expect(marker.locator('.tag-halo')).toHaveCount(0)
   const labelFits = await marker.locator('text').evaluate(node => {
     const text = node as SVGTextElement, svg = text.ownerSVGElement!
     const box = text.getBBox(), matrix = text.parentElement!.getAttribute('transform')!.match(/translate\(([^ ]+)/)!
@@ -489,11 +502,11 @@ test('live positions and replay ticks do not rerender the shell, period picker o
   for (let i = 0; i < 5; i++) {
     await page.clock.runFor(200)
     sockets.values().next().value!.send(JSON.stringify({ tag: 'T0', ts: await page.evaluate(() => new Date().toISOString()), x: i, y: 2, quality: 0.1, n_anchors: 4 }))
-    await expect(page.locator('.tag-status').first()).toHaveText('En vivo')
+    await expect(page.locator('.connection-badge')).toContainText('En vivo')
   }
   const after = await page.evaluate(() => ({ ...(window as any).componentRenders }))
   for (const name of ['App', 'Workspace', 'InsightsPage', 'PeriodPicker']) expect(after[name], name).toBe(before[name])
-  expect(after.TagList).toBeGreaterThan(before.TagList)
+  expect(after.ConnectionBadge).toBeGreaterThan(before.ConnectionBadge)
   await page.getByRole('button', { name: 'Plano', exact: true }).click()
   await page.getByRole('button', { name: 'Reproducción', exact: true }).click()
   await page.getByRole('button', { name: 'Cargar jornada', exact: true }).click()
@@ -526,10 +539,10 @@ test('signal diagnostics show accepted measurements, nullable history and gaps f
   await page.getByText('Interrupciones entre muestras · 1', { exact: true }).click()
   await expect(page.getByRole('region', { name: 'Interrupciones del periodo' })).toContainText('15 s')
   await expect(page.getByRole('region', { name: 'Muestras del periodo' })).toContainText('Sin datos')
-  await page.getByRole('button', { name: /T1 T1/ }).click()
+  await pick(page, 'T1').click()
   await expect(page.getByLabel('Calidad del histórico')).toHaveCount(0)
   await expect(live).toContainText('Esperando la primera posición válida')
-  await expect(page.getByRole('button', { name: /T1 T1/ })).toHaveAttribute('aria-pressed', 'true')
+  await expect(pick(page, 'T1')).toHaveAttribute('aria-pressed', 'true')
   await page.route('**/positions/*', route => route.fulfill({ json: [{ invalid: true }] }))
   await page.getByRole('button', { name: 'Cargar jornada', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('Respuesta inválida')
@@ -549,7 +562,7 @@ test.describe('tag profile', () => {
       })) })
     })
     await page.getByRole('button', { name: 'Ficha del tag', exact: true }).click()
-    await expect(page.getByRole('heading', { name: 'Ficha del tag' })).toBeFocused()
+    await expect(page.getByRole('heading', { level: 2, name: 'T0' })).toBeFocused()
     await expect(page.getByRole('region', { name: 'Identidad del tag' })).toContainText('Sin nombre asignado')
     const openReplay = page.getByRole('button', { name: 'Ver recorrido en el plano' })
     await expect(openReplay).toBeDisabled()
@@ -563,7 +576,7 @@ test.describe('tag profile', () => {
     await expect(page.getByRole('region', { name: 'Muestras del periodo' })).toBeVisible()
     await page.getByRole('button', { name: 'Ficha del tag', exact: true }).click()
     await openReplay.click()
-    await expect(page.getByRole('heading', { name: 'Recorrido del periodo' })).toBeFocused()
+    await expect(page.getByRole('heading', { name: 'Recorrido de T0' })).toBeFocused()
     await page.getByRole('button', { name: 'Reproducir jornada' }).click()
     await page.clock.runFor(250)
     const cursor = await page.getByRole('slider').inputValue()
@@ -574,11 +587,11 @@ test.describe('tag profile', () => {
     await expect(page.getByRole('slider')).toHaveValue(cursor)
     expect(historyRequests).toBe(1)
     await page.getByRole('button', { name: 'Ficha del tag', exact: true }).click()
-    await page.getByRole('button', { name: /T1 T1/ }).click()
+    await pick(page, 'T1').click()
     await expect(coverage).toHaveCount(0)
     await expect(openReplay).toBeDisabled()
     await page.getByRole('button', { name: 'Ver en el plano' }).click()
-    await expect(page.getByRole('heading', { name: 'Posiciones actuales' })).toBeFocused()
+    await expect(page.getByRole('heading', { name: 'Dónde está cada persona ahora' })).toBeFocused()
     await expect(page.getByRole('button', { name: /T1 T1/ })).toHaveAttribute('aria-pressed', 'true')
   })
 

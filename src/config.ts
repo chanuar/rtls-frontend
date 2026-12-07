@@ -44,6 +44,13 @@ export function zoneAt(x: number, y: number): Zone | null {
   return ZONES.find((z) => x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h) ?? null
 }
 
+const ZONE_COLORS = ['var(--zone-1)', 'var(--zone-2)', 'var(--zone-3)', 'var(--zone-4)']
+
+export function zoneColor(id: string | null): string {
+  const i = ZONES.findIndex((z) => z.id === id)
+  return i === -1 ? 'var(--zone-none)' : ZONE_COLORS[i % ZONE_COLORS.length]
+}
+
 export function zoneName(id: string): string {
   return ZONES.find((z) => z.id === id)?.name ?? id
 }
