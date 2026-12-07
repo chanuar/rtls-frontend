@@ -4,6 +4,9 @@ import { useStore } from '../store'
 import { FloorPlan } from './FloorPlan'
 import { LiveInfo } from './Stats'
 import { ReplayBar, useReplay } from './Replay'
+import { RecentTimeline } from './RecentTimeline'
+import { useRecentActivity } from './useRecentActivity'
+import { positionsAt, trailUntil } from '../lib/recent'
 import { fmtDuration } from '../lib/trajectory'
 import { heatColor, heatAlpha, maxHeatCount } from '../lib/heatmap'
 import type { Period } from './PeriodPicker'
@@ -133,8 +136,8 @@ export function HistoryOverview({ tag, period, sampleCount, durationS }: {
   </div>
 }
 
-function MapCard({ mode, loading, heat, children, emptyState, player }: {
-  mode: Mode; loading: boolean; heat: Heatmap | null; children: ReactNode; emptyState?: ReactNode; player?: ReactNode
+function MapCard({ mode, loading, heat, children, emptyState, player, modeLabel }: {
+  mode: Mode; loading: boolean; heat: Heatmap | null; children: ReactNode; emptyState?: ReactNode; player?: ReactNode; modeLabel?: string
 }) {
   const [detail, setDetail] = useState(false)
   const stage = useRef<HTMLDivElement>(null)
@@ -148,7 +151,7 @@ function MapCard({ mode, loading, heat, children, emptyState, player }: {
   return <div className="map-card" aria-busy={loading}>
     <div className="map-heading">
       <div><h3>{TEST_LAYOUT ? 'Plano de prueba' : 'Plano de la farmacia'}</h3>
-        <span className="map-mode">{mode === 'live' ? 'Seguimiento en vivo' : 'Reproducción'}{heat ? ' · mapa de calor' : ''}</span>
+        <span className="map-mode">{modeLabel ?? (mode === 'live' ? 'Seguimiento en vivo' : 'Reproducción')}{heat ? ' · mapa de calor' : ''}</span>
       </div>
       <div className="map-toolbar" role="group" aria-label="Vista del plano">
         <button type="button" aria-pressed={!detail} onClick={() => setDetail(false)}>Ajustar plano</button>
@@ -175,21 +178,66 @@ function MapCard({ mode, loading, heat, children, emptyState, player }: {
   </div>
 }
 
+const RECENT_PLAYBACK_SPEED = 24
+const PLAYBACK_TICK_MS = 66
+const reviewTime = new Intl.DateTimeFormat('es-ES', { timeStyle: 'medium' })
+
+function useRecentPlayback() {
+  const [cursor, setCursor] = useState<number | null>(null)
+  const [playing, setPlaying] = useState(false)
+  useEffect(() => {
+    if (!playing) return
+    let last = performance.now()
+    const timer = window.setInterval(() => {
+      const tick = performance.now()
+      const elapsed = (tick - last) * RECENT_PLAYBACK_SPEED
+      last = tick
+      setCursor(current => {
+        const next = (current ?? Date.now() - 30 * 60 * 1000) + elapsed
+        return next >= Date.now() ? null : next
+      })
+    }, PLAYBACK_TICK_MS)
+    return () => window.clearInterval(timer)
+  }, [playing])
+  useEffect(() => { if (playing && cursor === null) setPlaying(false) }, [playing, cursor])
+  return {
+    cursor, playing,
+    onCursor: (time: number | null) => { setCursor(time); if (time === null) setPlaying(false) },
+    onTogglePlay: () => {
+      if (!playing && cursor === null) setCursor(Date.now() - 30 * 60 * 1000)
+      setPlaying(!playing)
+    },
+  }
+}
+
 export function LiveMap({ loading, heat }: { loading: boolean; heat: Heatmap | null }) {
   const anchors = useStore(s => s.anchors)
   const tags = useStore(s => s.tags)
   const trails = useStore(s => s.trails)
   const selectedTag = useStore(s => s.selectedTag)
   const select = useStore(s => s.select)
+  const demo = useStore(s => s.status === 'demo')
   const { status, live, freshLive, now } = useLivePositions()
   const tagIds = useMemo(() => tags.map(t => t.id), [tags])
   const tagNames = useMemo(() => Object.fromEntries(tags.map(t => [t.id, t.employee?.trim() || t.id])), [tags])
-  const selectedTrail = selectedTag && selectedTag in freshLive ? trails[selectedTag] : null
-  return <MapCard mode="live" loading={loading} heat={heat} emptyState={Object.keys(live).length === 0 && (
+  const activity = useRecentActivity(tagIds, demo)
+  const playback = useRecentPlayback()
+  const reviewing = playback.cursor !== null
+  const past = useMemo(() => reviewing ? positionsAt(activity.samples, playback.cursor!) : null, [reviewing, activity.samples, playback.cursor])
+  const shown = past ? past.positions : live
+  const fresh = past ? past.fresh : Object.keys(freshLive)
+  const selectedTrail = !selectedTag || !fresh.includes(selectedTag) ? null
+    : past ? trailUntil(activity.samples[selectedTag] ?? [], playback.cursor!) : trails[selectedTag]
+  const minutesAgo = reviewing ? Math.max(0, Math.round((now - playback.cursor!) / 60000)) : 0
+  return <MapCard mode="live" loading={loading} heat={heat}
+    modeLabel={reviewing ? `Repaso · ${reviewTime.format(playback.cursor!)} · hace ${minutesAgo} min` : undefined}
+    player={<RecentTimeline tags={tags} tagIds={tagIds} activity={activity} now={now} control={playback} />}
+    emptyState={!reviewing && Object.keys(live).length === 0 && (
     <div className="map-message" role="status"><strong>{status === 'connecting' ? 'Conectando con el sistema' : 'Esperando posiciones válidas'}</strong>
       <span>{status === 'connecting' ? 'El plano se actualizará cuando el backend esté disponible.' : 'Los tags aparecerán aquí cuando lleguen nuevas medidas.'}</span></div>
   )}>
-    <FloorPlan anchors={anchors} live={live} freshTags={Object.keys(freshLive)} now={now} trails={selectedTrail && selectedTag ? { [selectedTag]: selectedTrail } : {}}
+    <FloorPlan anchors={anchors} live={shown} freshTags={fresh} now={playback.cursor ?? now}
+      trails={selectedTrail && selectedTag ? { [selectedTag]: selectedTrail } : {}} scrubbing={reviewing}
       tagIds={tagIds} tagNames={tagNames} selectedTag={selectedTag} onSelect={select} mode="live" heat={heat} />
   </MapCard>
 }
