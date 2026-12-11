@@ -32,9 +32,8 @@ function Lane({ tag, color, activity, start, end }: {
       ? `${name}: no se ha podido cargar la actividad reciente`
       : `${name}: ${segments.length ? segments.map(s => `${s.zone ? zoneName(s.zone) : 'con señal'} de ${shortTime.format(s.from)} a ${shortTime.format(s.to)}`).join(', ') : 'sin muestras en los últimos 30 minutos'}`}>
       {segments.map(s => <span key={s.from} className="timeline-segment"
-        style={{ left: percent(s.from, start), width: `${((s.to - s.from) / RECENT_WINDOW_MS) * 100}%`, background: zoneColor(s.zone) }}>
-        <title>{`${s.zone ? zoneName(s.zone) : 'Con señal'} · ${shortTime.format(s.from)} a ${shortTime.format(s.to)}`}</title>
-      </span>)}
+        style={{ left: percent(s.from, start), width: `${((s.to - s.from) / RECENT_WINDOW_MS) * 100}%`, background: zoneColor(s.zone) }}
+        title={`${s.zone ? zoneName(s.zone) : 'Con señal'} · ${shortTime.format(s.from)} a ${shortTime.format(s.to)}`} />)}
       {failed && <span className="timeline-error">No se ha podido cargar</span>}
     </div>
   </div>

@@ -24,6 +24,8 @@ test('explicit demo retains six anchors, three tags and replay across navigation
   await page.getByRole('button', { name: 'Ficha del tag', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Identidad del tag' })).toContainText('Lucía M.')
   await expect(page.getByRole('region', { name: 'Cobertura del periodo' })).toBeVisible()
+  await expect(page.locator('.timeline-segment').first()).toHaveAttribute('title', / a /)
+  await expect(page).toHaveTitle('RTLS · Farmacia')
   await page.getByRole('button', { name: 'Ver recorrido en el plano' }).click()
   await expect(page.getByRole('button', { name: 'Reproducir jornada' })).toBeVisible()
   expect(requests).toBe(0)

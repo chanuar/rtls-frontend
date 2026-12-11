@@ -44,9 +44,8 @@ function Row({ row, start, end }: { row: LaneRow; start: number; end: number }) 
       {first !== undefined && <span className="timeline-coverage" aria-hidden="true"
         style={{ left: `${((first - start) / span) * 100}%`, width: `${((last - first) / span) * 100}%` }} />}
       {segments.map(s => <span key={s.from} className="timeline-segment"
-        style={{ left: `${((s.from - start) / span) * 100}%`, width: `${((s.to - s.from) / span) * 100}%`, background: zoneColor(s.zone) }}>
-        <title>{`${s.zone ? zoneName(s.zone) : 'Con señal'} · ${hourFormat.format(s.from)} a ${hourFormat.format(s.to)} · ${fmtDuration((s.to - s.from) / 1000)}`}</title>
-      </span>)}
+        style={{ left: `${((s.from - start) / span) * 100}%`, width: `${((s.to - s.from) / span) * 100}%`, background: zoneColor(s.zone) }}
+        title={`${s.zone ? zoneName(s.zone) : 'Con señal'} · ${hourFormat.format(s.from)} a ${hourFormat.format(s.to)} · ${fmtDuration((s.to - s.from) / 1000)}`} />)}
     </div>
   </div>
 }
