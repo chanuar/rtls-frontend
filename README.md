@@ -19,11 +19,21 @@ Open [the local floor plan](http://localhost:5173). The **Datos de demostración
 
 ### Replay the route in the screenshot
 
-1. Open **Plano**, choose **Reproducción** and pick a tag above the map. Set the period and press **Cargar jornada**.
+1. Open **Plano**, choose **Reproducción** and pick a tag above the map. Choose a period. The route loads automatically. Press **Actualizar** to fetch the same period again.
 2. Drag the playback slider to follow the tag. Switch from **Ajustar plano** to **Ver detalle** to inspect individual zones. Gaps longer than ten seconds break the route.
 3. Enable **Mapa de calor del periodo** to see how many position samples fell in each half-metre cell. **Estadísticas de la jornada**, under the map, shows distance, stops and time spent in each zone.
 
 For live tracking, choose **En vivo**. The map names each person and counts who is in each zone; pick someone under **Personas** to follow their trail, and use the timeline under the map to rewind the last 30 minutes. **Diagnóstico** shows how many anchors contributed and how closely the measured ranges fit the estimated position. **Ficha del tag** summarizes activity and signal coverage for the selected tag.
+
+## Read a shift from two angles
+
+**Análisis** shows one lane per tag. Hover over a colored segment in **Jornada por zona** to see where the tag was and when. A blank interval is a gap in the record. The demo below uses three synthetic tags.
+
+![Three demo tags moving through pharmacy zones during a shift, with totals by tag and zone](docs/analysis.webp)
+
+**Diagnóstico** lets you inspect one tag over the same period. Compare the RMS residual chart with the last received position. A low residual means the distances agree with the estimate. Measuring accuracy requires a known point on the floor.
+
+![Demo signal diagnostics with the RMS residual over time and the most recent position beside it](docs/signal.webp)
 
 ## Connect the positioning engine
 
