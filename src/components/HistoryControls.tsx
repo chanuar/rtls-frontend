@@ -15,7 +15,7 @@ export function HistoryControls({ period, setPeriod, history, showTags = true }:
       {showTags && <TagPicker tags={tags} selected={selectedTag} onSelect={select} />}
       <PeriodPicker value={period} onChange={setPeriod} />
       <button type="button" onClick={() => void history.loadRange()} disabled={history.loading || !selectedTag || !isValidPeriod(period)} className="primary-button">
-        {history.loading ? 'Cargando…' : 'Cargar jornada'}
+        {history.loading ? 'Cargando…' : 'Actualizar'}
       </button>
     </div>
     {history.loadError && <p role="alert" className="field-error">{history.loadError}</p>}

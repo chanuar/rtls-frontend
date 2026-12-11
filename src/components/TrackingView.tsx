@@ -9,7 +9,7 @@ import type { RecentActivity } from './useRecentActivity'
 import { RECENT_WINDOW_MS, positionsAt, trailUntil } from '../lib/recent'
 import { fmtDuration } from '../lib/trajectory'
 import { heatColor, heatAlpha, maxHeatCount } from '../lib/heatmap'
-import { clockFormat, periodLabel, tagName } from './ui'
+import { clockFormat, fmtCount, periodLabel, tagName } from './ui'
 import type { Period } from './PeriodPicker'
 import type { Heatmap, Mode, Sample, TagInfo } from '../types'
 
@@ -72,8 +72,8 @@ export function HistoryOverview({ tag, period, sampleCount, durationS }: {
           : 'pendiente'}
       </span>)}</span>
     </dd></div>
-    <div><dt>Tiempo observado</dt><dd>{durationS === null ? 'Sin dato' : fmtDuration(durationS)}</dd>
-      <dd className="metric-hint">{sampleCount === null ? 'Sin histórico cargado' : `${sampleCount} ${sampleCount === 1 ? 'muestra' : 'muestras'}`} · Excluye huecos y saltos descartados.</dd>
+    <div><dt>Tiempo observado</dt>{durationS === null ? <dd className="metric-empty">Cargando la jornada…</dd> : <dd>{fmtDuration(durationS)}</dd>}
+      {sampleCount !== null && <dd className="metric-hint">{fmtCount(sampleCount)} {sampleCount === 1 ? 'muestra' : 'muestras'} · Excluye huecos y saltos descartados.</dd>}
     </div>
   </dl></div>
 }
@@ -114,7 +114,6 @@ function MapCard({ mode, loading, heat, children, emptyState, player, modeLabel,
     <p id={hint} className="sr-only">{detail ? 'Detalle · desplázate por el plano con las barras o las flechas del teclado.' : 'Abre «Ver detalle» para leer las zonas.'}</p>
     <div ref={stage} className="map-stage" data-view={detail ? 'detail' : 'fit'} role="region" aria-label="Plano desplazable" aria-describedby={hint} tabIndex={0}>
       {children}
-      {!TEST_LAYOUT && <p className="map-dimensions">Entrada a la izquierda · {FLOOR.depth.toLocaleString('es-ES')} m de fondo × {FLOOR.width.toLocaleString('es-ES')} m de ancho</p>}
     </div>
     {emptyState}
     <div className="map-legend"><span><i className="legend-anchor" /> Anchor fijo</span><span><i className="legend-tag" /> Tag móvil</span><span><i className="legend-stale" /> Sin actualizar</span>

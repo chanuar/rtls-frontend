@@ -152,6 +152,7 @@ input[type='range'], input[type='checkbox'] { accent-color: var(--color-fg); }
 .metric-row dd { margin: 4px 0 0; font: 500 24px/1.1 var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .metric-row dd small { color: var(--color-subtle); font-size: 13px; font-weight: 400; }
 .metric-row .metric-hint { display: block; margin: 4px 0 0; color: var(--color-subtle); font: 12px var(--font-sans); white-space: normal; }
+.metric-row .metric-empty { padding-top: 6px; color: var(--color-subtle); font: 14px/20px var(--font-sans); }
 
 .rows { display: flex; flex-direction: column; gap: 14px; }
 .meter-row .meter-label { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 8px; color: var(--color-muted); font-size: 13px; }

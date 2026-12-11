@@ -36,7 +36,7 @@ test('native dates expose labels, accept keyboard changes and send local ranges 
   await start.fill('2026-08-31T23:30')
   await end.fill('2026-09-01T00:30')
   const request = page.waitForRequest('**/positions/T0?*')
-  await page.getByRole('button', { name: 'Cargar jornada', exact: true }).click()
+  await page.getByRole('button', { name: 'Actualizar', exact: true }).click()
   const query = new URL((await request).url()).searchParams
   expect(query.get('start')).toBe('2026-08-31T22:30:00.000Z')
   expect(query.get('end')).toBe('2026-08-31T23:30:00.000Z')
@@ -50,12 +50,12 @@ test('native dates expose labels, accept keyboard changes and send local ranges 
   await expect(start).not.toHaveValue('2026-08-31T23:30')
   await start.fill('')
   await expect(page.getByRole('alert').filter({ hasText: 'Completa ambas fechas' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Cargar jornada', exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Actualizar', exact: true })).toBeDisabled()
   await page.getByRole('button', { name: 'Análisis', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Analizar periodo' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Actualizar' })).toBeDisabled()
   await page.getByRole('button', { name: 'Hoy', exact: true }).click()
   await expect(start).toHaveValue('2026-09-13T00:00')
-  await expect(page.getByRole('button', { name: 'Analizar periodo' })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Actualizar' })).toBeEnabled()
 })
 
 test('partial date edits remain editable and impossible local dates cannot be submitted', async ({ page }) => {
@@ -65,15 +65,15 @@ test('partial date edits remain editable and impossible local dates cannot be su
   await start.fill('')
   await start.pressSequentially('2026-08-31T23:31')
   await expect(start).toHaveValue('2026-08-31T23:31')
-  await expect(page.getByRole('button', { name: 'Cargar jornada', exact: true })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Actualizar', exact: true })).toBeEnabled()
   const request = page.waitForRequest('**/positions/T0?*')
-  await page.getByRole('button', { name: 'Cargar jornada', exact: true }).click()
+  await page.getByRole('button', { name: 'Actualizar', exact: true }).click()
   expect(new URL((await request).url()).searchParams.get('start')).toBe('2026-08-31T22:31:00.000Z')
   for (const invalid of ['2026-02-30T12:00', '2026-03-29T01:30', '2026-08-31T23:', '2026-08-31T23:31Z']) {
     await start.fill(invalid)
     await expect(start).toHaveValue(invalid)
     await expect(start).toHaveAttribute('aria-invalid', 'true')
-    await expect(page.getByRole('button', { name: 'Cargar jornada', exact: true })).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Actualizar', exact: true })).toBeDisabled()
   }
   await page.getByRole('button', { name: 'Hoy', exact: true }).click()
   await expect(start).toHaveValue('2026-09-13T00:00')
@@ -94,17 +94,17 @@ test('map controls, replay time and analysis results expose accessible state wit
     ts: new Date(Date.parse('2026-09-13T11:59:00Z') + second * 1000).toISOString(), x: second / 5, y: 2, quality: 0.1, n_anchors: 4,
   })) }))
   await page.getByRole('button', { name: 'Reproducción', exact: true }).click()
-  await page.getByRole('button', { name: 'Cargar jornada', exact: true }).click()
+  await page.getByRole('button', { name: 'Actualizar', exact: true }).click()
   const slider = page.getByRole('slider', { name: 'Posición temporal' })
   await slider.focus()
   await slider.press('End')
   await expect(slider).toHaveAttribute('aria-valuetext', /13 de septiembre de 2026.*12:59:10/)
   expect(await page.locator('.tag-pulse').evaluate(node => getComputedStyle(node).animationName)).toBe('none')
   await page.getByRole('button', { name: 'Análisis', exact: true }).click()
-  await page.getByRole('button', { name: 'Analizar periodo' }).click()
+  await page.getByRole('button', { name: 'Actualizar' }).click()
   await expect(page.getByRole('status').filter({ hasText: 'Análisis finalizado' })).toContainText('2 tags, 6 muestras')
   await page.route('**/positions/*', route => route.fulfill({ status: 500 }))
-  await page.getByRole('button', { name: 'Analizar periodo' }).click()
+  await page.getByRole('button', { name: 'Actualizar' }).click()
   await expect(page.getByRole('alert')).toContainText('500')
 })
 
@@ -114,12 +114,12 @@ test('multi-day replay and signal gaps display both local dates', async ({ page 
   const samples = [...Array.from({ length: 11 }, (_, i) => new Date(Date.parse('2026-09-08T12:00:00Z') + i * 5000).toISOString()), '2026-09-09T12:00:00Z']
     .map(ts => ({ ts, x: 1, y: 2, quality: 0.1, n_anchors: 4 }))
   await page.route('**/positions/*', route => route.fulfill({ json: samples }))
-  await page.getByRole('button', { name: 'Cargar jornada', exact: true }).click()
+  await page.getByRole('button', { name: 'Actualizar', exact: true }).click()
   await expect(page.getByText('8/9/26, 13:00:00', { exact: true })).toBeVisible()
   await expect(page.getByText('9/9/26, 13:00:00', { exact: true })).toBeVisible()
   await page.screenshot({ path: 'tmp/fix-multiday-replay.png', fullPage: true })
   await page.getByRole('button', { name: 'Análisis', exact: true }).click()
-  await page.getByRole('button', { name: 'Analizar periodo' }).click()
+  await page.getByRole('button', { name: 'Actualizar' }).click()
   await expect(page.getByText(/Entre 8\/9\/26.*9\/9\/26/).first()).toBeVisible()
 })
 
@@ -154,8 +154,7 @@ test('history summary identifies the local period and observed coverage without 
     ts: new Date(Date.parse('2026-09-13T10:00:00Z') + second * 1000).toISOString(), x: 1, y: 2, quality: 0.1, n_anchors: 4,
   })) }))
   const summary = page.getByRole('group', { name: 'Resumen del histórico' })
-  await expect(summary).toContainText('Sin histórico cargado')
-  await page.getByRole('button', { name: 'Cargar jornada', exact: true }).click()
+  await page.getByRole('button', { name: 'Actualizar', exact: true }).click()
   await expect(summary).toContainText('Ana')
   await expect(summary).toContainText('4 muestras')
   await expect(summary).toContainText('10 s')
@@ -167,8 +166,7 @@ test('history summary identifies the local period and observed coverage without 
   await page.screenshot({ path: 'tmp/history-summary-mobile.png', fullPage: true })
   await page.getByRole('button', { name: /Luis/ }).click()
   await expect(summary).toContainText('Luis')
-  await expect(summary).toContainText('Sin histórico cargado')
-  await expect(summary).not.toContainText('4 muestras')
+  await expect(summary).toContainText('4 muestras')
   await page.getByLabel('Desde', { exact: true }).fill('')
   await expect(summary).toContainText('Desde pendiente')
 })
@@ -181,7 +179,7 @@ test('heatmap scale reports each response maximum and distinguishes an empty lay
   const scale = page.getByRole('group', { name: 'Escala del mapa de calor' })
   for (const max of [20, 200, 0]) {
     count = max
-    await page.getByRole('button', { name: 'Cargar jornada', exact: true }).click()
+    await page.getByRole('button', { name: 'Actualizar', exact: true }).click()
     await expect(scale).toContainText(max ? `${max} muestras/celda · máximo del periodo` : 'Sin muestras en el mapa de calor')
   }
 })
@@ -214,7 +212,7 @@ for (const theme of ['light', 'dark']) {
       x: 1 + second / 10, y: 2.25, quality: 0.1, n_anchors: 4 }))
     await page.route('**/positions/*', route => route.fulfill({ json: samples }))
     await page.getByRole('button', { name: 'Reproducción', exact: true }).click()
-    await page.getByRole('button', { name: 'Cargar jornada', exact: true }).click()
+    await page.getByRole('button', { name: 'Actualizar', exact: true }).click()
     await page.getByRole('checkbox').check()
     const legend = page.getByRole('group', { name: 'Escala del mapa de calor' })
     await expect(legend).toContainText('20 muestras/celda')
@@ -252,7 +250,7 @@ for (const theme of ['light', 'dark']) {
     await page.getByRole('checkbox').check()
     await page.screenshot({ path: `tmp/palette-${theme}-heat.png`, fullPage: true })
     counts = [1]
-    await page.getByRole('button', { name: 'Cargar jornada', exact: true }).click()
+    await page.getByRole('button', { name: 'Actualizar', exact: true }).click()
     await expect(legend).toContainText('1 muestra/celda')
     await expect(cells).toHaveCount(1)
     const singleFill = await cells.first().evaluate(node => getComputedStyle(node).fill)
@@ -297,7 +295,7 @@ for (const theme of ['light', 'dark']) {
     await page.route('**/positions/*', route => route.fulfill({ json: [0, 5, 10].map(second => ({
       ts: new Date(Date.parse('2026-09-13T11:59:00Z') + second * 1000).toISOString(), x: second / 5, y: 2, quality: 0.1, n_anchors: 4,
     })) }))
-    await page.getByRole('button', { name: 'Cargar jornada', exact: true }).click()
+    await page.getByRole('button', { name: 'Actualizar', exact: true }).click()
     await page.getByRole('checkbox').check()
     await expect(page.getByRole('slider')).toBeVisible()
     await expect(page.getByRole('group', { name: 'Escala del mapa de calor' })).toContainText('20 muestras/celda')
@@ -305,11 +303,13 @@ for (const theme of ['light', 'dark']) {
     await page.getByRole('button', { name: 'Ver detalle' }).click()
     await audit('detail')
     await page.getByRole('button', { name: 'Análisis', exact: true }).click()
-    await page.getByRole('button', { name: 'Analizar periodo' }).click()
+    await expect(page.getByRole('status').filter({ hasText: 'Análisis finalizado' })).toHaveCount(1)
+    await page.getByRole('button', { name: 'Actualizar' }).click()
     await expect(page.getByRole('table')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Actualizar' })).toBeEnabled()
     await audit('analysis')
     await page.route('**/positions/*', route => route.fulfill({ status: 500 }))
-    await page.getByRole('button', { name: 'Analizar periodo' }).click()
+    await page.getByRole('button', { name: 'Actualizar' }).click()
     await expect(page.getByRole('alert')).toContainText('500')
     await audit('error')
     await page.setViewportSize({ width: 390, height: 844 })
@@ -376,7 +376,7 @@ test('mobile replay controls precede the map in visual and keyboard order', asyn
   await page.route('**/positions/*', route => route.fulfill({ json: [0, 5].map(second => ({
     ts: new Date(Date.parse('2026-09-12T08:30:00Z') + second * 1000).toISOString(), x: 1, y: 2, quality: 0.1, n_anchors: 4,
   })) }))
-  const load = page.getByRole('button', { name: 'Cargar jornada', exact: true })
+  const load = page.getByRole('button', { name: 'Actualizar', exact: true })
   await load.focus()
   const request = page.waitForRequest('**/positions/T1?*')
   await load.press('Enter')
@@ -472,7 +472,7 @@ for (const theme of ['light', 'dark']) {
       ts: new Date(Date.parse('2026-09-13T11:59:00Z') + second * 1000).toISOString(), x: 2, y: 2, quality: 0.1, n_anchors: 4,
     })) }))
     await page.getByRole('button', { name: 'Diagnóstico', exact: true }).click()
-    await page.getByRole('button', { name: 'Cargar jornada', exact: true }).click()
+    await page.getByRole('button', { name: 'Actualizar', exact: true }).click()
     await expect(page.getByRole('region', { name: 'Muestras del periodo' })).toBeVisible()
     for (const [name, file] of [['Diagnóstico', 'signal'], ['Ficha del tag', 'tag']]) {
       await page.getByRole('button', { name, exact: true }).click()

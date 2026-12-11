@@ -67,3 +67,21 @@ export function periodLabel(start: Date, end: Date): string {
   return sameDay ? `${day.format(start)} · ${shortClock.format(start)} a ${shortClock.format(end)}`
     : `${day.format(start)} a ${day.format(end)}`
 }
+
+const decimals2 = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const integer = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0 })
+const kilometres = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+
+export const fmtMetres = (value: number) => `${decimals2.format(value)} m`
+export const fmtCount = (value: number) => integer.format(value)
+export const fmtPosition = (x: number, y: number) => `${decimals2.format(x)} · ${decimals2.format(y)}`
+export const distanceParts = (metres: number): [string, string] => metres < 1000 ? [integer.format(metres), 'm'] : [kilometres.format(metres / 1000), 'km']
+export const fmtDistance = (metres: number) => distanceParts(metres).join(' ')
+
+export function withPeriod(text: string): string {
+  return /[.!?…]$/.test(text) ? text : `${text}.`
+}
+
+export function sameDay(start: Date, end: Date): boolean {
+  return start.toDateString() === end.toDateString()
+}

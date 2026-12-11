@@ -20,7 +20,7 @@ export function Workspace({ page, onNavigate }: { page: Page; onNavigate: (page:
   const main = useRef<HTMLElement>(null)
   const previousPage = useRef(page)
 
-  const history = useHistory({ selectedTag, period, demo, showHeat })
+  const history = useHistory({ selectedTag, period, demo, showHeat, autoLoad: page === 'signal' || page === 'tag' || mode === 'replay' || showHeat })
   const tagIds = useMemo(() => tags.map((t) => t.id), [tags])
   const tag = tags.find(t => t.id === selectedTag)
   useEffect(() => {
