@@ -364,7 +364,9 @@ input[type='range'], input[type='checkbox'] { accent-color: var(--color-fg); }
   .map-toolbar { flex-wrap: nowrap; }
   .map-toolbar button { padding: 0 8px; white-space: nowrap; }
   .card-bar, .card-body, .detail-card { padding-inline: 16px; }
-  .data-table th, .data-table td { padding-inline: 16px; }
+  .data-table th, .data-table td { padding-inline: 10px; }
+  .data-table :is(th, td):first-child { padding-left: 16px; }
+  .data-table :is(th, td):last-child { padding-right: 16px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
