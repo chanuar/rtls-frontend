@@ -51,6 +51,18 @@ const DWELL_WANDER_M = 0.02
 const DWELL_RADIUS_M = 0.08
 const WALL_MARGIN_M = 0.2
 const CACHE_DAYS = 24
+const SHIFT_MIN: Record<string, [number, number]> = {
+  T1: [7 * 60 + 55, 20 * 60 + 40],
+  T2: [8 * 60 + 10, 21 * 60],
+  T3: [8 * 60 + 25, 20 * 60 + 50],
+}
+const DEFAULT_SHIFT_MIN: [number, number] = [8 * 60, 21 * 60]
+
+function atMinute(dayStart: Date, minute: number): number {
+  const time = new Date(dayStart)
+  time.setHours(0, minute, 0, 0)
+  return time.getTime()
+}
 
 function visitWeights(tagId: string): number[] {
   const weights = VISIT_WEIGHTS_BY_TAG[tagId]
@@ -161,10 +173,11 @@ function generateDay(tagId: string, dayStart: Date): DayWalk {
   const rand = seededRandom(`${tagId}:${dayStart.toDateString()}`)
   const weights = visitWeights(tagId)
   const recorder = new WalkRecorder(rand)
-  const end = nextDay(dayStart).getTime()
-  let spot = weights.indexOf(Math.max(...weights))
+  const [shiftStart, shiftEnd] = SHIFT_MIN[tagId] ?? DEFAULT_SHIFT_MIN
+  const end = atMinute(dayStart, shiftEnd)
+  let spot = 0
   let standing: Point = SPOTS[spot]
-  let t = dayStart.getTime()
+  let t = atMinute(dayStart, shiftStart)
   while (t < end) {
     const here = SPOTS[spot]
     const [minS, maxS] = here.dwellS
