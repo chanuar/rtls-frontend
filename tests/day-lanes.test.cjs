@@ -14,3 +14,12 @@ test('day lane ticks fall on local whole hours and widen the step for long perio
   assert.equal(days.ticks.length, 13)
   assert.deepEqual([...new Set(days.ticks.map(t => new Date(t).getHours()))], [0, 6, 12, 18])
 })
+
+test('day lanes start at the hour of the first sample when the morning is empty', () => {
+  const { laneStart } = load('src/components/DayLanes.tsx')
+  const at = (h, m) => new Date(2026, 11, 10, h, m).getTime()
+  const row = from => ({ id: 'T1', name: 'T1', color: '#fff', samples: [{ ts: new Date(from).toISOString(), x: 0, y: 0, quality: 0.1, n_anchors: 4 }] })
+  assert.equal(laneStart([row(at(7, 55)), row(at(8, 25))], at(0, 0), at(16, 0)), at(7, 0))
+  assert.equal(laneStart([row(at(0, 30))], at(0, 0), at(16, 0)), at(0, 0))
+  assert.equal(laneStart([], at(0, 0), at(16, 0)), at(0, 0))
+})

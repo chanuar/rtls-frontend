@@ -1,9 +1,10 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ticksFor } from './DayLanes'
+import { ticksFor, ticksForWidth } from './DayLanes'
 import type { Sample } from '../types'
 
 const HEIGHT = 300
-const MARGIN = { top: 16, right: 132, bottom: 28, left: 44 }
+const WIDE_MARGIN = { top: 16, right: 132, bottom: 28, left: 44 }
+const COMPACT_WIDTH = 520
 const MAX_BUCKETS = 400
 const MINUTE = 60000
 const GOOD_RMS = 0.25
@@ -44,11 +45,14 @@ export function RmsChart({ samples, start, end, color }: { samples: Sample[]; st
     observer.observe(node)
     return () => observer.disconnect()
   }, [])
+  const compact = width < COMPACT_WIDTH
+  const MARGIN = compact ? { ...WIDE_MARGIN, right: 16 } : WIDE_MARGIN
+  const plotW = Math.max(0, width - MARGIN.left - MARGIN.right)
+  const maxTicks = ticksForWidth(plotW)
   const { size, list } = useMemo(() => buckets(samples, start, end), [samples, start, end])
-  const { ticks } = useMemo(() => ticksFor(start, end), [start, end])
+  const { ticks } = useMemo(() => ticksFor(start, end, maxTicks), [start, end, maxTicks])
   const maxMean = list.reduce((m, b) => Math.max(m, b.mean), 0)
   const yMax = Math.max(0.6, Math.ceil(maxMean * 10) / 10 + 0.1)
-  const plotW = Math.max(0, width - MARGIN.left - MARGIN.right)
   const plotH = HEIGHT - MARGIN.top - MARGIN.bottom
   const x = (t: number) => MARGIN.left + ((t - start) / (end - start)) * plotW
   const y = (v: number) => MARGIN.top + (1 - v / yMax) * plotH
@@ -89,10 +93,15 @@ export function RmsChart({ samples, start, end, color }: { samples: Sample[]; st
         <line x1={MARGIN.left} x2={MARGIN.left + plotW} y1={y(v)} y2={y(v)} stroke="var(--color-line)" strokeDasharray={v === GOOD_RMS || v === BAD_RMS ? '4 4' : undefined} />
         <text x={MARGIN.left - 8} y={y(v) + 4} textAnchor="end" fontSize="12" fill="var(--color-subtle)" fontFamily="var(--font-mono)">{number(v)}</text>
       </g>)}
-      <text x={MARGIN.left + plotW + 12} y={y(GOOD_RMS) + 16} fontSize="12" fill="var(--color-ok)">Ajuste bueno</text>
-      <text x={MARGIN.left + plotW + 12} y={y(GOOD_RMS) + 30} fontSize="12" fill="var(--color-subtle)">por debajo</text>
-      <text x={MARGIN.left + plotW + 12} y={y(BAD_RMS) - 18} fontSize="12" fill="var(--color-danger)">Ajuste malo</text>
-      <text x={MARGIN.left + plotW + 12} y={y(BAD_RMS) - 4} fontSize="12" fill="var(--color-subtle)">por encima</text>
+      {compact ? <>
+        <text x={MARGIN.left + plotW} y={y(GOOD_RMS) - 6} textAnchor="end" fontSize="12" fill="var(--color-ok)">Ajuste bueno por debajo</text>
+        <text x={MARGIN.left + plotW} y={y(BAD_RMS) - 6} textAnchor="end" fontSize="12" fill="var(--color-danger)">Ajuste malo por encima</text>
+      </> : <>
+        <text x={MARGIN.left + plotW + 12} y={y(GOOD_RMS) + 16} fontSize="12" fill="var(--color-ok)">Ajuste bueno</text>
+        <text x={MARGIN.left + plotW + 12} y={y(GOOD_RMS) + 30} fontSize="12" fill="var(--color-subtle)">por debajo</text>
+        <text x={MARGIN.left + plotW + 12} y={y(BAD_RMS) - 18} fontSize="12" fill="var(--color-danger)">Ajuste malo</text>
+        <text x={MARGIN.left + plotW + 12} y={y(BAD_RMS) - 4} fontSize="12" fill="var(--color-subtle)">por encima</text>
+      </>}
       {gaps.map(g => <g key={g.from}>
         <rect x={x(g.from)} y={MARGIN.top} width={Math.max(1, x(g.to) - x(g.from))} height={plotH} fill={`url(#${hatch})`} />
         {x(g.to) - x(g.from) > 72 && <text x={(x(g.from) + x(g.to)) / 2} y={MARGIN.top + 14} textAnchor="middle" fontSize="12" fill="var(--color-subtle)">Sin muestras</text>}

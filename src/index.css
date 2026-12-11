@@ -207,6 +207,7 @@ input[type='range'], input[type='checkbox'] { accent-color: var(--color-fg); }
 .hero h2 { margin: 4px 0; font-size: clamp(26px, 3vw, 34px); font-weight: 500; line-height: 1.12; letter-spacing: -0.015em; }
 .hero-meta { color: var(--color-muted); font-size: 14px; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.hero-tags { grid-column: 1 / -1; }
 .coverage { display: flex; flex-wrap: wrap; align-items: center; gap: 24px; }
 .coverage-ring circle:last-child { transition: stroke-dashoffset 1.1s var(--ease-out); }
 .coverage-value { margin: 0; font: 500 32px/1.1 var(--font-mono); font-variant-numeric: tabular-nums; }
@@ -290,7 +291,8 @@ input[type='range'], input[type='checkbox'] { accent-color: var(--color-fg); }
 .timeline-name { display: flex; align-items: center; gap: 8px; overflow: hidden; color: var(--color-muted); font-size: 13px; white-space: nowrap; text-overflow: ellipsis; }
 .timeline-name i { flex: none; width: 8px; height: 8px; border-radius: 50%; }
 .timeline-lane { position: relative; height: 24px; border-radius: 6px; overflow: hidden; }
-.day-lanes .timeline-lane { height: 32px; overflow: visible; }
+.day-lanes .timeline-lane { height: 32px; overflow: visible; background: none; }
+.timeline-coverage { position: absolute; inset-block: 0; border-radius: 6px; background: repeating-linear-gradient(135deg, var(--color-line) 0 2px, transparent 2px 7px); }
 .timeline-segment { position: absolute; inset-block: 0; min-width: 2px; border-radius: 4px; box-shadow: 0 0 0 1px var(--color-panel); transition: filter 150ms var(--ease-out); }
 .timeline-segment:hover { filter: brightness(1.2); }
 .timeline-hour { position: absolute; top: -6px; bottom: -6px; width: 1px; background: var(--color-line); pointer-events: none; }
@@ -332,7 +334,7 @@ input[type='range'], input[type='checkbox'] { accent-color: var(--color-fg); }
 @media (max-width: 600px) {
   .recent-timeline, .day-lanes { --timeline-name: 72px; }
   .recent-timeline { padding: 12px; }
-  .timeline-axis span:nth-child(2n):not(:last-child) { display: none; }
+  .recent-timeline .timeline-axis span:nth-child(2n):not(:last-child) { display: none; }
   .person-meta { grid-template-columns: 72px; }
   .person-meta > span:last-child { display: none; }
   .app-header { gap: 8px; padding-block: 10px; }
