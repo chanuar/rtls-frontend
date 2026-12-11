@@ -51,6 +51,18 @@ const DWELL_WANDER_M = 0.02
 const DWELL_RADIUS_M = 0.08
 const WALL_MARGIN_M = 0.2
 const CACHE_DAYS = 24
+const SHIFT_MIN: Record<string, [number, number]> = {
+  T1: [7 * 60 + 55, 20 * 60 + 40],
+  T2: [8 * 60 + 10, 21 * 60],
+  T3: [8 * 60 + 25, 20 * 60 + 50],
+}
+const DEFAULT_SHIFT_MIN: [number, number] = [8 * 60, 21 * 60]
+
+function atMinute(dayStart: Date, minute: number): number {
+  const time = new Date(dayStart)
+  time.setHours(0, minute, 0, 0)
+  return time.getTime()
+}
 
 function visitWeights(tagId: string): number[] {
   const weights = VISIT_WEIGHTS_BY_TAG[tagId]
@@ -90,7 +102,7 @@ function routeThroughPassages(from: Point, fromArea: number, to: Point, toArea: 
   const step = Math.sign(toArea - fromArea)
   for (let area = fromArea; area !== toArea; area += step) {
     const door = PASSAGES_FROM_ENTRANCE[step > 0 ? area : area - 1]
-    const y = door.y + gaussian(rand) * PASSAGE_SPREAD_M
+    const y = door.y + Math.max(-2 * PASSAGE_SPREAD_M, Math.min(2 * PASSAGE_SPREAD_M, gaussian(rand) * PASSAGE_SPREAD_M))
     points.push({ x: door.x - PASSAGE_APPROACH_M * step, y }, { x: door.x + PASSAGE_APPROACH_M * step, y })
   }
   points.push(to)
@@ -105,11 +117,21 @@ function bendLongLegs(points: Point[], rand: () => number): Point[] {
     const length = Math.hypot(b.x - a.x, b.y - a.y)
     if (length >= BEND_MIN_LEG_M) {
       const bend = gaussian(rand) * BEND_SPREAD_M
-      out.push({ x: (a.x + b.x) / 2 - ((b.y - a.y) / length) * bend, y: (a.y + b.y) / 2 + ((b.x - a.x) / length) * bend })
+      const x = (a.x + b.x) / 2 - ((b.y - a.y) / length) * bend
+      const [left, right] = roomBounds(a)
+      const sameRoom = roomBounds(b)[0] === left
+      out.push({ x: sameRoom ? Math.min(right - WALL_MARGIN_M, Math.max(left + WALL_MARGIN_M, x)) : x, y: (a.y + b.y) / 2 + ((b.x - a.x) / length) * bend })
     }
     out.push(b)
   }
   return out
+}
+
+const INTERIOR_WALLS_X = [REBOTICA_DOOR.x, OFICINA_DOOR.x, ALMACEN_DOOR.x]
+
+function roomBounds(p: Point): [number, number] {
+  const right = INTERIOR_WALLS_X.findIndex(x => p.x < x)
+  return right === -1 ? [INTERIOR_WALLS_X[INTERIOR_WALLS_X.length - 1], FLOOR.depth] : [right ? INTERIOR_WALLS_X[right - 1] : 0, INTERIOR_WALLS_X[right]]
 }
 
 function chaikinSmooth(points: Point[]): Point[] {
@@ -151,10 +173,11 @@ function generateDay(tagId: string, dayStart: Date): DayWalk {
   const rand = seededRandom(`${tagId}:${dayStart.toDateString()}`)
   const weights = visitWeights(tagId)
   const recorder = new WalkRecorder(rand)
-  const end = nextDay(dayStart).getTime()
-  let spot = weights.indexOf(Math.max(...weights))
+  const [shiftStart, shiftEnd] = SHIFT_MIN[tagId] ?? DEFAULT_SHIFT_MIN
+  const end = atMinute(dayStart, shiftEnd)
+  let spot = 0
   let standing: Point = SPOTS[spot]
-  let t = dayStart.getTime()
+  let t = atMinute(dayStart, shiftStart)
   while (t < end) {
     const here = SPOTS[spot]
     const [minS, maxS] = here.dwellS

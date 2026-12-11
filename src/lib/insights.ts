@@ -61,7 +61,8 @@ export function analyzePeriod(
   }
 
   for (const [tag, samples] of entries) {
-    const formatter = new Intl.DateTimeFormat('es-ES', { dateStyle: 'short', timeStyle: 'short' })
+    const dated = new Intl.DateTimeFormat('es-ES', { dateStyle: 'short', timeStyle: 'short' })
+    const timed = new Intl.DateTimeFormat('es-ES', { timeStyle: 'short' })
     for (let i = 1; i < samples.length; i++) {
       const a = new Date(samples[i - 1].ts).getTime()
       const b = new Date(samples[i].ts).getTime()
@@ -71,7 +72,7 @@ export function analyzePeriod(
           id: `gap-${tag}-${i}`,
           severity: 'warn',
           title: `Sin señal de ${name(tag)} durante ${fmtDuration(gap)}`,
-          detail: `Entre ${formatter.format(a)} y ${formatter.format(b)}. Posible batería agotada, tag fuera de cobertura o salida de las instalaciones.`,
+          detail: `Entre ${sameLocalDay(a, b) ? `${timed.format(a)} y ${timed.format(b)}` : `${dated.format(a)} y ${dated.format(b)}`}. Posible batería agotada, tag fuera de cobertura o salida de las instalaciones.`,
           tags: [tag],
         })
       }
@@ -134,4 +135,8 @@ export function analyzePeriod(
     insights: out.sort((a, b) => (a.severity === b.severity ? 0 : a.severity === 'warn' ? -1 : 1)),
     summaries,
   }
+}
+
+function sameLocalDay(a: number, b: number): boolean {
+  return new Date(a).toDateString() === new Date(b).toDateString()
 }

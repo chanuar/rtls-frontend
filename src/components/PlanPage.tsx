@@ -38,8 +38,9 @@ function PersonRow({ tag, color, samples, pos, fresh, now, selected, onSelect }:
   const lane = zoneLane(samples, now - RECENT_WINDOW_MS, now)
   const current = lane[lane.length - 1]
   const since = fresh && current && current.zone === (zone?.id ?? null) ? current.from : pos ? Date.parse(pos.ts) : null
-  const where = !pos ? 'Sin datos todavía'
-    : !fresh ? `Sin señal desde hace ${ago(now - Date.parse(pos.ts))}`
+  const lastSeen = pos ? Date.parse(pos.ts) : samples.length ? Date.parse(samples[samples.length - 1].ts) : null
+  const where = lastSeen === null ? 'Sin datos todavía'
+    : !pos || !fresh ? `Sin señal desde hace ${ago(now - lastSeen)}`
       : `${zone?.name ?? (TEST_LAYOUT ? 'Área de prueba' : 'Fuera de zona')} · desde hace ${ago(now - (since ?? now))} · ${isMoving(trail) ? 'en movimiento' : 'sin moverse'}`
   const quality = pos ? qualityLevel(pos.quality) : null
   return <button type="button" className="person" aria-pressed={selected} onClick={onSelect}>
@@ -109,7 +110,7 @@ function HeatStatus({ show, history }: { show: boolean; history: ReturnType<type
   if (!show) return null
   if (history.heatError) return <p role="alert" className="field-error">Mapa de calor: {history.heatError}</p>
   if (history.heatLoading) return <p role="status" className="note">Cargando mapa de calor…</p>
-  if (!history.heat) return <p className="note">El mapa de calor usa el periodo cargado en «Reproducción». Pulsa «Cargar jornada» para generarlo.</p>
+  if (!history.heat) return <p role="status" className="note">Cargando el periodo para el mapa de calor…</p>
   return null
 }
 
@@ -150,7 +151,7 @@ function ReplayPlan({ period, setPeriod, history, showHeat, setShowHeat, titleRe
   const tag = tags.find(t => t.id === selectedTag)
   return <>
     <PageHead ref={titleRef} eyebrow="Histórico" title={history.historyLoaded && history.trajectory.length ? `Recorrido de ${tagName(tag)}` : 'Recorrido del periodo'}
-      description="Elige un tag y un periodo, y carga la jornada para reproducirla en el plano." />
+      description="Elige un tag y un periodo para reproducir su recorrido en el plano." />
     <HistoryControls period={period} setPeriod={setPeriod} history={history} />
     <section className="detail-card rise" style={{ '--i': 1 } as CSSProperties}>
       <HistoryOverview tag={tag} period={period} sampleCount={history.historyLoaded ? history.trajectory.length : null}

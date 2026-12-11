@@ -1,4 +1,4 @@
-import { useMemo, type CSSProperties } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { ZONES, tagColor, zoneColor, zoneName } from '../config'
 import { RECENT_WINDOW_MS, zoneLane } from '../lib/recent'
 import type { RecentActivity } from './useRecentActivity'
@@ -32,12 +32,21 @@ function Lane({ tag, color, activity, start, end }: {
       ? `${name}: no se ha podido cargar la actividad reciente`
       : `${name}: ${segments.length ? segments.map(s => `${s.zone ? zoneName(s.zone) : 'con señal'} de ${shortTime.format(s.from)} a ${shortTime.format(s.to)}`).join(', ') : 'sin muestras en los últimos 30 minutos'}`}>
       {segments.map(s => <span key={s.from} className="timeline-segment"
-        style={{ left: percent(s.from, start), width: `${((s.to - s.from) / RECENT_WINDOW_MS) * 100}%`, background: zoneColor(s.zone) }}>
-        <title>{`${s.zone ? zoneName(s.zone) : 'Con señal'} · ${shortTime.format(s.from)} a ${shortTime.format(s.to)}`}</title>
-      </span>)}
+        style={{ left: percent(s.from, start), width: `${((s.to - s.from) / RECENT_WINDOW_MS) * 100}%`, background: zoneColor(s.zone) }}
+        title={`${s.zone ? zoneName(s.zone) : 'Con señal'} · ${shortTime.format(s.from)} a ${shortTime.format(s.to)}`} />)}
       {failed && <span className="timeline-error">No se ha podido cargar</span>}
     </div>
   </div>
+}
+
+const AXIS_LABEL_PX = 56
+
+export function axisTicks(start: number, end: number, widthPx: number) {
+  const pxPerMs = widthPx ? widthPx / (end - start) : 0
+  const step = pxPerMs && AXIS_STEP_MS * pxPerMs < AXIS_LABEL_PX ? AXIS_STEP_MS * 2 : AXIS_STEP_MS
+  const first = Math.ceil(start / step) * step
+  return Array.from({ length: Math.floor((end - first) / step) + 1 }, (_, i) => first + i * step)
+    .filter(t => pxPerMs ? (end - t) * pxPerMs >= AXIS_LABEL_PX : end - t > AXIS_STEP_MS / 3)
 }
 
 export function RecentTimeline({ tags, tagIds, activity, now, control }: {
@@ -47,11 +56,18 @@ export function RecentTimeline({ tags, tagIds, activity, now, control }: {
   const start = end - RECENT_WINDOW_MS
   const cursor = control.cursor === null ? end : Math.max(start, Math.min(end, control.cursor))
   const live = control.cursor === null
-  const ticks = useMemo(() => {
-    const first = Math.ceil(start / AXIS_STEP_MS) * AXIS_STEP_MS
-    return Array.from({ length: Math.floor((end - first) / AXIS_STEP_MS) + 1 }, (_, i) => first + i * AXIS_STEP_MS)
-      .filter(t => end - t > AXIS_STEP_MS / 3)
-  }, [start, end])
+  const axis = useRef<HTMLDivElement>(null)
+  const [axisWidth, setAxisWidth] = useState(0)
+  useLayoutEffect(() => {
+    const node = axis.current
+    if (!node) return
+    const measure = () => setAxisWidth(node.clientWidth)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [])
+  const ticks = useMemo(() => axisTicks(start, end, axisWidth), [start, end, axisWidth])
 
   return <section className="recent-timeline" aria-label="Últimos 30 minutos">
     <div className="timeline-head">
@@ -84,7 +100,7 @@ export function RecentTimeline({ tags, tagIds, activity, now, control }: {
           const value = Number(event.target.value)
           control.onCursor(value >= end ? null : value)
         }} />
-      <div className="timeline-axis" aria-hidden="true">
+      <div className="timeline-axis" ref={axis} aria-hidden="true">
         {ticks.map(t => <span key={t} style={{ left: percent(t, start) }}>{shortTime.format(t)}</span>)}
         <span style={{ left: '100%' }}>ahora</span>
       </div>

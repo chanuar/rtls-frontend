@@ -7,8 +7,10 @@ import type { Heatmap, Sample } from '../types'
 
 const EMPTY_SAMPLES: Sample[] = []
 
-export function useHistory({ selectedTag, period, demo, showHeat }: {
-  selectedTag: string | null; period: Period; demo: boolean; showHeat: boolean
+const AUTO_LOAD_DELAY_MS = 250
+
+export function useHistory({ selectedTag, period, demo, showHeat, autoLoad }: {
+  selectedTag: string | null; period: Period; demo: boolean; showHeat: boolean; autoLoad: boolean
 }) {
   const queryKey = JSON.stringify([selectedTag, period.start.getTime(), period.end.getTime(), demo])
   const [loaded, setLoaded] = useState<{ key: string; trajectory: Sample[] } | null>(null)
@@ -36,7 +38,7 @@ export function useHistory({ selectedTag, period, demo, showHeat }: {
   const [loading, setLoading] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
   const historyMessage = loading ? 'Cargando jornada…' : loadError ?? (
-    !historyLoaded ? 'Selecciona un tag y un periodo, y pulsa «Cargar jornada».'
+    !historyLoaded ? (selectedTag ? 'Preparando la jornada…' : 'Selecciona un tag para ver su jornada.')
       : trajectory.length === 0 ? 'No hay posiciones en este periodo. Prueba otro periodo.'
         : trajectory.length === 1 ? 'Solo hay una muestra: se muestra la posición observada, pero no hay un intervalo para reproducir ni calcular estadísticas.'
           : null
@@ -49,6 +51,20 @@ export function useHistory({ selectedTag, period, demo, showHeat }: {
   }, [queryKey])
 
   const stats = useMemo(() => (trajectory.length > 1 ? analyzeTrajectory(trajectory) : null), [trajectory])
+
+  const autoLoadKey = autoLoad && selectedTag && isValidPeriod(period) ? queryKey : null
+  const loadedKey = loaded?.key
+  const autoLoaded = useRef<string | null>(null)
+  const latestLoad = useRef(loadRange)
+  useEffect(() => { latestLoad.current = loadRange })
+  useEffect(() => {
+    if (!autoLoadKey || autoLoadKey === loadedKey || autoLoadKey === autoLoaded.current) return
+    const timer = window.setTimeout(() => {
+      autoLoaded.current = autoLoadKey
+      void latestLoad.current()
+    }, AUTO_LOAD_DELAY_MS)
+    return () => window.clearTimeout(timer)
+  }, [autoLoadKey, loadedKey])
 
   async function loadRange() {
     if (!selectedTag) return

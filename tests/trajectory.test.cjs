@@ -82,3 +82,10 @@ test('distance uses elapsed time and rejects impossible movement without countin
   assert.equal(glitch.durationS, 0)
   assert.equal(glitch.perZoneS.length, 0)
 })
+
+test('zone time is credited to the zone reached and ordered by duration', () => {
+  const samples = [sample(0, 13), sample(5, 13.5), sample(10, 14.5), sample(15, 15), sample(20, 15.5)]
+  assert.deepEqual(Array.from(analyzeTrajectory(samples).perZoneS, z => [z.zone, z.seconds]), [
+    ['rebotica', 15], ['atencion', 5],
+  ])
+})

@@ -7,7 +7,7 @@ import { fmtDuration, MAX_GAP_S, STOP_DURATION_S, STOP_RADIUS_M } from '../lib/t
 import type { ConnectionStatus, Sample, TagInfo } from '../types'
 import { DayLanes } from './DayLanes'
 import { PeriodPicker, isValidPeriod, type Period } from './PeriodPicker'
-import { Card, PageHead, percentFormat, periodLabel } from './ui'
+import { Card, PageHead, fmtCount, fmtDistance, percentFormat, periodLabel } from './ui'
 
 interface Props {
   status: ConnectionStatus
@@ -74,6 +74,14 @@ export function InsightsPage({ status, tags, tagIds, period, setPeriod }: Props)
       request.current = null
     }
   }, [resetKey])
+  const latestAnalyze = useRef(analyze)
+  useEffect(() => { latestAnalyze.current = analyze })
+  const canAnalyze = tags.length > 0 && isValidPeriod(period)
+  useEffect(() => {
+    if (!canAnalyze) return
+    const timer = window.setTimeout(() => void latestAnalyze.current(), 250)
+    return () => window.clearTimeout(timer)
+  }, [resetKey, canAnalyze])
   const name = (id: string) => tags.find(t => t.id === id)?.employee?.trim() || id
   const title = useMemo(() => headline(summaries), [summaries])
 
@@ -131,7 +139,7 @@ export function InsightsPage({ status, tags, tagIds, period, setPeriod }: Props)
       <div className="toolbar rise" style={{ '--i': 1 } as CSSProperties}>
         <PeriodPicker value={period} onChange={setPeriod} />
         <button onClick={() => void analyze()} disabled={loading || tags.length === 0 || !isValidPeriod(period)} className="primary-button">
-          {loading ? 'Analizando…' : 'Analizar periodo'}
+          {loading ? 'Analizando…' : 'Actualizar'}
         </button>
       </div>
 
@@ -143,9 +151,8 @@ export function InsightsPage({ status, tags, tagIds, period, setPeriod }: Props)
       </p>
       {ZONES.length === 0 && <p className="note">Sin zonas configuradas: permanencias y coincidencias por zona no se analizan. El resumen y la detección de poco movimiento siguen disponibles.</p>}
 
-      {insights === null && !loading && <p className="empty-note rise" style={{ '--i': 2 } as CSSProperties}>
-        Ajusta el periodo y pulsa «Analizar periodo» para ver la jornada por zona, las muestras, el tiempo observado,
-        la distancia estimada y las paradas de cada tag.
+      {insights === null && <p className="empty-note rise" style={{ '--i': 2 } as CSSProperties}>
+        {loading || canAnalyze ? 'Analizando el periodo…' : tags.length === 0 ? 'Sin tags en el catálogo.' : 'Corrige el periodo para analizarlo.'}
       </p>}
 
       {summaries.length > 0 && <>
@@ -166,9 +173,9 @@ export function InsightsPage({ status, tags, tagIds, period, setPeriod }: Props)
                 <tbody>{summaries.map(({ tag, count, stats }) => (
                   <tr key={tag}>
                     <th scope="row">{name(tag)}<span className="row-sub">{count === 0 ? 'Sin datos' : count < MIN_SAMPLES || stats.durationS < MIN_PERIOD_S ? 'Datos limitados' : tag}</span></th>
-                    <td className="r">{count}</td>
+                    <td className="r">{fmtCount(count)}</td>
                     <td className="r">{fmtDuration(stats.durationS)}</td>
-                    <td className="r">{stats.durationS > 0 ? `${stats.distanceM.toFixed(1)} m` : 'Sin dato'}</td>
+                    <td className="r">{stats.durationS > 0 ? fmtDistance(stats.distanceM) : 'Sin dato'}</td>
                     <td className="r">{stats.durationS > 0 ? stats.stops : 'Sin dato'}</td>
                   </tr>
                 ))}</tbody>

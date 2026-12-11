@@ -56,3 +56,11 @@ test('live demo emits each tag once per new sample and never from the future', (
   assert.deepEqual(emitted.map(p => p.tag), ['T1', 'T2', 'T3'])
   assert.ok(emitted.every(p => Date.parse(p.ts) <= now && now - Date.parse(p.ts) <= 10000))
 })
+
+test('demo signal gaps depend on the time of day, not on the requested window', () => {
+  const day = (h, m) => new Date(2026, 10, 19, h, m).getTime()
+  const window = (from, to) => demoTrajectory('T3', new Date(from), new Date(to)).map(s => s.ts)
+  const inside = s => Date.parse(s) >= day(12, 20) && Date.parse(s) <= day(12, 50)
+  assert.deepEqual(window(day(12, 20), day(12, 50)), window(day(9, 0), day(16, 0)).filter(inside))
+  assert.ok(window(day(12, 40), day(12, 50)).length > 0)
+})

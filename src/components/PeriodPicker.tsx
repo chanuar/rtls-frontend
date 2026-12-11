@@ -60,7 +60,7 @@ export function PeriodPicker({ value, onChange }: { value: Period; onChange: (pe
           onChange={event => edit(key, event.target.value)} />
       </label>
     ))}
-    <p id="period-help" className="field-hint">Fecha y hora local de este navegador.</p>
+    <p id="period-help" className="sr-only">Fecha y hora local de este navegador.</p>
     {!valid && <p id="period-error" role="alert" className="field-error">Completa ambas fechas. El final debe ser posterior al inicio.</p>}
   </div>
 }

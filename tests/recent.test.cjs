@@ -40,3 +40,10 @@ test('live samples are appended in order and old ones leave the window', () => {
   assert.equal(appendRecent(samples, sample(5), 0), samples)
   assert.deepEqual(plain(appendRecent(samples, sample(20), 5000).map(s => s.ts)), [sample(10).ts, sample(20).ts])
 })
+
+test('lanes start a new segment where the zone changes', () => {
+  const samples = [sample(0, 13), sample(5, 13.5), sample(10, 14.5), sample(15, 15), sample(20, 15.5)]
+  assert.deepEqual(plain(zoneLane(samples, 0, 60000).map(s => [s.from, s.to, s.zone])), [
+    [0, 5000, 'atencion'], [5000, 20000, 'rebotica'],
+  ])
+})

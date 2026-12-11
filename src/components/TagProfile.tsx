@@ -5,8 +5,8 @@ import { DayLanes } from './DayLanes'
 import { FloorPlan } from './FloorPlan'
 import { HistoryControls } from './HistoryControls'
 import { ReplayStats } from './Stats'
-import { HistoryOverview, SelectedLiveInfo, useNow } from './TrackingView'
-import { Card, TagPicker, initials, tagName } from './ui'
+import { SelectedLiveInfo, useNow } from './TrackingView'
+import { Card, TagPicker, initials, sameDay, tagName } from './ui'
 import { isValidPeriod, type Period } from './PeriodPicker'
 import type { Mode, TagInfo } from '../types'
 import type { useHistory } from './useHistory'
@@ -65,8 +65,10 @@ export function TagProfile({ tag, period, setPeriod, history, onOpenMap, onOpenS
     ? (history.stats?.durationS ?? 0) / ((period.end.getTime() - period.start.getTime()) / 1000) : null
   const coverageText = coverage === null ? 'Sin histórico cargado'
     : coverage > 0 && coverage < 0.0001 ? 'Menos del 0,01 %'
-      : coverage.toLocaleString('es-ES', { style: 'percent', maximumFractionDigits: 2 })
+      : coverage.toLocaleString('es-ES', { style: 'percent', maximumFractionDigits: 1 })
   const color = tag ? tagColor(tag.id, ids) : 'var(--color-accent)'
+  const when = (ts: string) => sameDay(period.start, period.end) ? new Date(ts).toLocaleTimeString('es-ES')
+    : new Date(ts).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'medium' })
 
   return <section className="flex flex-col gap-6" aria-label="Ficha del tag">
     {!tag ? <>
@@ -89,8 +91,8 @@ export function TagProfile({ tag, period, setPeriod, history, onOpenMap, onOpenS
           <button type="button" className="primary-button" onClick={() => onOpenMap('live')}>Ver en el plano</button>
           <button type="button" className="secondary-button" onClick={onOpenSignal}>Ver diagnóstico de señal</button>
         </div>
+        <div className="hero-tags"><TagPicker tags={tags} selected={tag.id} onSelect={select} /></div>
       </section>
-      <div className="rise" style={{ '--i': 1 } as CSSProperties}><TagPicker tags={tags} selected={tag.id} onSelect={select} /></div>
       <div className="grid-main">
         <Card title="Posición en directo" style={{ '--i': 2 } as CSSProperties}><MiniMap tag={tag} /></Card>
         <Card title="Última posición" label="Última posición del tag" style={{ '--i': 3 } as CSSProperties}>
@@ -102,10 +104,6 @@ export function TagProfile({ tag, period, setPeriod, history, onOpenMap, onOpenS
         <button type="button" className="secondary-button" disabled={history.loading || !first} onClick={() => onOpenMap('replay')}>Ver recorrido en el plano</button>
       </div>
       <HistoryControls period={period} setPeriod={setPeriod} history={history} showTags={false} />
-      <section className="detail-card rise" style={{ '--i': 2 } as CSSProperties}>
-        <HistoryOverview tag={tag} period={period} sampleCount={history.historyLoaded ? history.trajectory.length : null}
-          durationS={history.historyLoaded ? history.stats?.durationS ?? 0 : null} />
-      </section>
       {history.historyMessage && <p className="empty-note" role="status">{history.historyMessage}</p>}
       {history.historyLoaded && <>
         <div className="detail-grid">
@@ -117,8 +115,8 @@ export function TagProfile({ tag, period, setPeriod, history, onOpenMap, onOpenS
                 <p className="note">Proporción del periodo con intervalos válidos. Excluye huecos y saltos descartados.</p></div>
             </div>
             <dl className="facts">
-              <div><dt>Primera muestra</dt><dd>{first ? <time dateTime={first.ts}>{new Date(first.ts).toLocaleString('es-ES')}</time> : 'Sin muestras'}</dd></div>
-              <div><dt>Última muestra</dt><dd>{last ? <time dateTime={last.ts}>{new Date(last.ts).toLocaleString('es-ES')}</time> : 'Sin muestras'}</dd></div>
+              <div><dt>Primera muestra</dt><dd>{first ? <time dateTime={first.ts}>{when(first.ts)}</time> : 'Sin muestras'}</dd></div>
+              <div><dt>Última muestra</dt><dd>{last ? <time dateTime={last.ts}>{when(last.ts)}</time> : 'Sin muestras'}</dd></div>
             </dl>
           </section>
           {history.stats && <section className="detail-card rise" style={{ '--i': 4 } as CSSProperties} aria-label="Actividad del periodo">

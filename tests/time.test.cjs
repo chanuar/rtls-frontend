@@ -13,3 +13,13 @@ test('period times include dates only when the local calendar day changes', () =
   assert.equal(formatter.formatToParts(nextDay).find(p => p.type === 'day').value, '1')
   assert.equal(formatter.formatToParts(nextDay).find(p => p.type === 'year').value, '27')
 })
+
+test('timestamp order keeps submillisecond fractions and ignores trailing zeros and offsets', () => {
+  const { compareTimestamps } = load('src/lib/time.ts')
+  assert.equal(compareTimestamps('2026-09-05T12:00:00.1231Z', '2026-09-05T12:00:00.123100Z'), 0)
+  assert.equal(compareTimestamps('2026-09-05T12:00:00Z', '2026-09-05T12:00:00.000Z'), 0)
+  assert.ok(compareTimestamps('2026-09-05T12:00:00.123100Z', '2026-09-05T12:00:00.123900Z') < 0)
+  assert.ok(compareTimestamps('2026-09-05T12:00:00.123Z', '2026-09-05T12:00:00.1231Z') < 0)
+  assert.ok(compareTimestamps('2026-09-05T13:00:00.123900+01:00', '2026-09-05T12:00:00.123100Z') > 0)
+  assert.ok(compareTimestamps('2026-09-05T12:00:01Z', '2026-09-05T12:00:00.999999Z') > 0)
+})

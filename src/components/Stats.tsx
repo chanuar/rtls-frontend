@@ -1,10 +1,10 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { qualityLevel, zoneAt, zoneColor } from '../config'
 import { fmtDuration, type TrajectoryStats } from '../lib/trajectory'
-import { MeterRow } from './ui'
+import { MeterRow, distanceParts, fmtMetres, fmtPosition } from './ui'
 import type { LivePosition } from '../types'
 
-const Q_LABEL = { ok: 'Buena', warn: 'Regular', bad: 'Mala' } as const
+const Q_LABEL = { ok: 'Bueno', warn: 'Regular', bad: 'Malo' } as const
 const Q_CLASS = { ok: 'text-ok', warn: 'text-warn', bad: 'text-danger' } as const
 
 function Fact({ k, v }: { k: string; v: ReactNode }) {
@@ -30,9 +30,9 @@ export function LiveInfo({ pos, stale = false, now = Date.now() }: { pos: LivePo
     <div>
       {stale && <p className="live-warning">Última posición conocida · hace {Math.max(0, Math.floor((now - Date.parse(pos.ts)) / 1000))} s. Ubicación actual sin confirmar.</p>}
       <dl className="facts">
-        <Fact k="Posición" v={`(${pos.x.toFixed(2)}, ${pos.y.toFixed(2)}) m`} />
+        <Fact k="Posición" v={`${fmtPosition(pos.x, pos.y)} m`} />
         <Fact k={stale ? 'Última zona' : 'Zona'} v={zone?.name ?? 'Fuera de zona'} />
-        <Fact k={stale ? 'Último ajuste RMS' : 'Ajuste RMS'} v={<span className={Q_CLASS[q]}>{Q_LABEL[q]} · {pos.quality.toFixed(2)} m</span>} />
+        <Fact k={stale ? 'Último ajuste RMS' : 'Ajuste RMS'} v={<span className={Q_CLASS[q]}>{Q_LABEL[q]} · {fmtMetres(pos.quality)}</span>} />
         <Fact k="Anchors" v={String(pos.n_anchors)} />
         <Fact k="Última" v={new Date(pos.ts).toLocaleTimeString('es-ES')} />
       </dl>
@@ -43,11 +43,11 @@ export function LiveInfo({ pos, stale = false, now = Date.now() }: { pos: LivePo
 export function ReplayStats({ stats, emptyMessage }: { stats: TrajectoryStats | null; emptyMessage: string | null }) {
   if (!stats) return <p className="note">{emptyMessage}</p>
   const maxZone = Math.max(1, ...stats.perZoneS.map((z) => z.seconds))
+  const [distance, distanceUnit] = distanceParts(stats.distanceM)
   return (
     <div className="flex flex-col gap-5">
       <dl className="metric-row">
-        <div><dt>Distancia</dt><dd>{stats.distanceM < 1000 ? <>{stats.distanceM.toFixed(0)}<small> m</small></>
-          : <>{(stats.distanceM / 1000).toLocaleString('es-ES', { maximumFractionDigits: 1 })}<small> km</small></>}</dd></div>
+        <div><dt>Distancia</dt><dd>{distance}<small> {distanceUnit}</small></dd></div>
         <div><dt>Paradas</dt><dd>{stats.stops}</dd></div>
         <div><dt>Tiempo</dt><dd>{fmtDuration(stats.durationS)}</dd></div>
       </dl>
