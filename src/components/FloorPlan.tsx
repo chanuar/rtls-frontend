@@ -37,8 +37,26 @@ function fmtAge(seconds: number) {
   return `${Math.floor(seconds / 3600)} h ${Math.floor((seconds % 3600) / 60)} min`
 }
 
-const TagLabel = memo(function TagLabel({ label, muted, markerX, mapWidth, scale }: {
-  label: string; muted: boolean; markerX: number; mapWidth: number; scale: number
+const LABEL_ROW = 26
+const LABEL_REACH = 150
+
+export function stackLabels(points: { tag: string; x: number; y: number }[], scale: number, height: number) {
+  const row = LABEL_ROW * scale
+  const placed: { x: number; y: number }[] = []
+  const shift: Record<string, number> = {}
+  for (const point of [...points].sort((a, b) => a.y - b.y || a.x - b.x)) {
+    const free = (y: number) => y >= row / 2 && y <= height - row / 2
+      && !placed.some(other => Math.abs(other.x - point.x) < LABEL_REACH * scale && Math.abs(other.y - y) < row)
+    const offsets = [0, 1, -1, 2, -2, 3, -3].map(step => step * row)
+    const offset = offsets.find(candidate => free(point.y + candidate)) ?? 0
+    placed.push({ x: point.x, y: point.y + offset })
+    shift[point.tag] = offset
+  }
+  return shift
+}
+
+const TagLabel = memo(function TagLabel({ label, muted, markerX, mapWidth, scale, shift }: {
+  label: string; muted: boolean; markerX: number; mapWidth: number; scale: number; shift: number
 }) {
   const text = useRef<SVGTextElement>(null)
   const chip = useRef<SVGRectElement>(null)
@@ -53,15 +71,15 @@ const TagLabel = memo(function TagLabel({ label, muted, markerX, mapWidth, scale
     chip.current.setAttribute('width', String(width))
     node.setAttribute('x', String(left - markerX + pad))
   }, [label, markerX, mapWidth, scale])
-  return <g className="map-label" data-muted={muted || undefined}>
+  return <g className="map-label" data-muted={muted || undefined} transform={shift ? `translate(0 ${shift})` : undefined}>
     <rect ref={chip} x={18 * scale} y={-12 * scale} height={24 * scale} width={0} rx={6 * scale} />
     <text ref={text} x={26 * scale} y={4.5 * scale} fontSize={13 * scale} fontWeight={600}>{label}</text>
   </g>
 })
 
-function LiveTagMarker({ pos, name, stale, now, selected, ping, tagIds, onSelect, map }: {
+function LiveTagMarker({ pos, name, stale, now, selected, ping, tagIds, onSelect, map, labelShift }: {
   pos: LivePosition; name: string; stale: boolean; now: number; selected: boolean; ping: boolean; tagIds: string[]; onSelect: (tag: string) => void
-  map: { x: number; y: number; width: number; pixelWidth: number; scale: number }
+  map: { x: number; y: number; width: number; pixelWidth: number; scale: number }; labelShift: number
 }) {
   const age = Math.max(0, Math.floor((now - Date.parse(pos.ts)) / 1000))
   const label = stale ? `${name} · Última posición · hace ${fmtAge(age)}` : name
@@ -93,7 +111,7 @@ function LiveTagMarker({ pos, name, stale, now, selected, ping, tagIds, onSelect
       <circle r={selected ? 11.5 : 10} fill="none" stroke={q} strokeWidth={1.5} opacity={0.9} strokeDasharray={stale ? "3 3" : undefined} />
       </g>
       <TagLabel label={map.pixelWidth < 600 ? pos.tag : map.scale > 1.5 ? (stale ? `${name} · Sin actualizar` : name) : label}
-        muted={stale} markerX={map.x} mapWidth={map.width} scale={map.scale} />
+        muted={stale} markerX={map.x} mapWidth={map.width} scale={map.scale} shift={labelShift} />
       <title>{`${pos.tag} · (${pos.x.toFixed(2)}, ${pos.y.toFixed(2)}) m · rms ${pos.quality.toFixed(2)} m · ${pos.n_anchors} anchors`}</title>
     </g>
   )
@@ -135,6 +153,9 @@ export function FloorPlan(p: Props) {
     return () => observer.disconnect()
   }, [W])
   const uiScale = Math.max(1, W / width)
+  const labelShifts = p.mode === 'live'
+    ? stackLabels(Object.values(p.live).map(pos => ({ tag: pos.tag, x: X(pos.x), y: Y(pos.y) })), uiScale, H)
+    : {}
 
   const gridLines = useMemo(() => {
     const v: number[] = []
@@ -356,7 +377,7 @@ export function FloorPlan(p: Props) {
         <LiveTagMarker key={pos.tag} pos={pos} name={p.tagNames?.[pos.tag] || pos.tag}
           stale={p.freshTags !== undefined && !p.freshTags.includes(pos.tag)} ping={!p.scrubbing}
           now={p.now ?? Date.now()} selected={pos.tag === p.selectedTag} tagIds={p.tagIds} onSelect={p.onSelect}
-          map={{ x: X(pos.x), y: Y(pos.y), width: W, pixelWidth: width, scale: uiScale }} />
+          map={{ x: X(pos.x), y: Y(pos.y), width: W, pixelWidth: width, scale: uiScale }} labelShift={labelShifts[pos.tag] ?? 0} />
       ))}
 
       {p.mode === 'replay' && p.replayMarker && (

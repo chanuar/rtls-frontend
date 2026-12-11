@@ -462,6 +462,18 @@ test('freshness, recovery and label placement work in the real SVG', async ({ pa
   await expect(marker).toHaveCount(1)
 })
 
+test('labels of tags standing together do not overlap', async ({ page }) => {
+  const sockets = await setup(page)
+  await page.clock.runFor(200)
+  const ts = await page.evaluate(() => new Date().toISOString())
+  for (const tag of ['T0', 'T1']) sockets.values().next().value!.send(JSON.stringify({ tag, ts, x: 14, y: 3, quality: 0.1, n_anchors: 4 }))
+  await expect(page.locator('svg [role="button"]')).toHaveCount(2)
+  const boxes = await page.locator('.tag-marker .map-label rect').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()))
+  const [a, b] = boxes
+  const overlap = a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+  expect(overlap).toBe(false)
+})
+
 test('changing the period while history loads discards the previous response', async ({ page }) => {
   await setup(page)
   let release: () => void = () => {}, requested = false
