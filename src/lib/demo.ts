@@ -1,4 +1,3 @@
-import { zoneAt } from '../config'
 import type { Anchor, HeatBin, LivePosition, Sample, TagInfo } from '../types'
 import { demoDayWalk, firstIndexAtOrAfter, nextDay, startOfLocalDay } from './demoWalk'
 
@@ -18,10 +17,17 @@ export const DEMO_TAGS: TagInfo[] = [
 ]
 
 const LIVE_TICK_MS = 1000
-const LONG_GAP_TAG = 'T3'
-const LONG_GAP_MS = 20 * 60 * 1000
-const FALLBACK_GAP_MS = 3 * 60 * 1000
-const GAP_SEARCH_FROM = 0.4
+const SIGNAL_GAPS_MIN: Record<string, [number, number][]> = {
+  T1: [[12 * 60 + 20, 12 * 60 + 23]],
+  T2: [[10 * 60 + 15, 10 * 60 + 21], [16 * 60 + 40, 16 * 60 + 44]],
+  T3: [[12 * 60 + 2, 12 * 60 + 27]],
+}
+
+function inSignalGap(tagId: string, timeMs: number): boolean {
+  const time = new Date(timeMs)
+  const minute = time.getHours() * 60 + time.getMinutes() + time.getSeconds() / 60
+  return (SIGNAL_GAPS_MIN[tagId] ?? []).some(([from, to]) => minute >= from && minute < to)
+}
 
 export function startDemoLive(onPosition: (p: LivePosition) => void): () => void {
   const lastEmitted = new Map<string, number>()
@@ -30,7 +36,7 @@ export function startDemoLive(onPosition: (p: LivePosition) => void): () => void
     for (const { id: tag } of DEMO_TAGS) {
       const walk = demoDayWalk(tag, startOfLocalDay(new Date(now)))
       const index = firstIndexAtOrAfter(walk.times, now + 1) - 1
-      if (index < 0 || walk.times[index] <= (lastEmitted.get(tag) ?? -Infinity)) continue
+      if (index < 0 || walk.times[index] <= (lastEmitted.get(tag) ?? -Infinity) || inSignalGap(tag, walk.times[index])) continue
       lastEmitted.set(tag, walk.times[index])
       onPosition({ tag, ...walk.samples[index] })
     }
@@ -50,19 +56,7 @@ export function demoTrajectory(tagId: string, start: Date, end: Date): Sample[] 
     samples.push(...walk.samples.slice(from, to))
     times.push(...walk.times.slice(from, to))
   }
-  const [gapStart, gapEnd] = signalGap(tagId, samples, times, t0, t1)
-  return samples.filter((_, i) => times[i] < gapStart || times[i] > gapEnd)
-}
-
-function signalGap(tagId: string, samples: Sample[], times: number[], t0: number, t1: number): [number, number] {
-  const fixedStart = t0 + (t1 - t0) * 0.45
-  if (tagId === LONG_GAP_TAG) return [fixedStart, fixedStart + LONG_GAP_MS]
-  const inAlmacen = (s: Sample) => zoneAt(s.x, s.y)?.id === 'almacen'
-  const first = samples.findIndex((s, i) => times[i] >= t0 + (t1 - t0) * GAP_SEARCH_FROM && inAlmacen(s))
-  if (first === -1) return [fixedStart, fixedStart + Math.min(FALLBACK_GAP_MS, (t1 - t0) * 0.1)]
-  let last = first
-  while (last + 1 < samples.length && inAlmacen(samples[last + 1])) last++
-  return [times[first], times[last]]
+  return samples.filter((_, i) => !inSignalGap(tagId, times[i]))
 }
 
 export function demoHeatmap(samples: Sample[], cell: number): HeatBin[] {
