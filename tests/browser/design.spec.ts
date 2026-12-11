@@ -19,6 +19,24 @@ async function openApp(page: Page) {
   return sockets
 }
 
+const THEME_LABEL = { light: 'Claro', dark: 'Oscuro' }
+
+function themeToggle(page: Page) {
+  return page.getByRole('button', { name: /^Tema: / })
+}
+
+async function chooseTheme(page: Page, theme: string) {
+  const toggle = themeToggle(page)
+  const wanted = `Tema: ${THEME_LABEL[theme as keyof typeof THEME_LABEL]}.`
+  for (let click = 0; click < 2; click++) {
+    const current = await toggle.getAttribute('aria-label')
+    if (current?.startsWith(wanted)) return
+    await toggle.click()
+    await expect(toggle).not.toHaveAttribute('aria-label', current!)
+  }
+  await expect(toggle).toHaveAttribute('aria-label', new RegExp(`^${wanted}`))
+}
+
 async function settle(page: Page) {
   await page.evaluate(() => Promise.all(document.getAnimations()
     .filter(a => a.effect?.getComputedTiming().iterations !== Infinity).map(a => a.finished.catch(() => null))))
@@ -126,22 +144,23 @@ test('multi-day replay and signal gaps display both local dates', async ({ page 
 test('themes follow the system, persist explicit choices and apply before React loads', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' })
   await openApp(page)
-  const select = page.getByRole('combobox', { name: 'Tema' })
-  await expect(select).toHaveValue('system')
+  const toggle = themeToggle(page)
+  await expect(toggle).toHaveAttribute('aria-label', 'Tema: Oscuro. Cambiar a Claro')
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(20, 20, 21)')
   await page.emulateMedia({ colorScheme: 'light' })
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(244, 244, 243)')
-  await select.selectOption('dark')
+  await expect(toggle).toHaveAttribute('aria-label', 'Tema: Claro. Cambiar a Oscuro')
+  await chooseTheme(page, 'dark')
   await page.getByRole('button', { name: 'Reproducción', exact: true }).click()
   await expect(page.getByLabel('Desde', { exact: true })).toHaveCSS('color-scheme', 'dark')
   await page.reload()
-  await expect(select).toHaveValue('dark')
+  await expect(toggle).toHaveAttribute('aria-label', 'Tema: Oscuro. Cambiar a Claro')
   await page.route('**/src/main.tsx', route => route.abort())
   await page.reload()
   expect(await page.locator('html').getAttribute('data-theme')).toBe('dark')
   await page.unroute('**/src/main.tsx')
   await page.reload()
-  await select.selectOption('system')
+  await chooseTheme(page, 'light')
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(244, 244, 243)')
 })
 
@@ -184,6 +203,53 @@ test('heatmap scale reports each response maximum and distinguishes an empty lay
   }
 })
 
+test('the theme button cycles with a reveal that cleans up after itself', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await openApp(page)
+  const toggle = themeToggle(page)
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-label', 'Tema: Claro. Cambiar a Oscuro')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(244, 244, 243)')
+  await expect(page.locator('.theme-pulse')).toHaveCount(0, { timeout: 3000 })
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-label', 'Tema: Oscuro. Cambiar a Claro')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await expect(page.locator('.theme-pulse')).toHaveCount(0, { timeout: 3000 })
+  expect(await page.evaluate(() => document.getAnimations().filter(animation =>
+    animation.effect?.getComputedTiming().iterations !== Infinity && animation.playState === 'running').length)).toBe(0)
+  expect(await page.evaluate(() => localStorage.getItem('rtls-theme'))).toBe('dark')
+})
+
+test('clicks during the theme reveal still reach the page', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await openApp(page)
+  await page.evaluate(() => {
+    const start = document.startViewTransition.bind(document)
+    document.startViewTransition = (update => {
+      const transition = start(update)
+      transition.ready.then(() => document.documentElement.animate({ opacity: [1, 1] }, { duration: 5000, pseudoElement: '::view-transition-new(root)' }), () => {})
+      return transition
+    }) as typeof document.startViewTransition
+  })
+  const analysis = (await page.getByRole('button', { name: 'Análisis', exact: true }).boundingBox())!
+  await themeToggle(page).click()
+  await expect.poll(() => page.evaluate(() => Boolean(document.activeViewTransition))).toBe(true)
+  await page.mouse.click(analysis.x + analysis.width / 2, analysis.y + analysis.height / 2)
+  expect(await page.evaluate(() => Boolean(document.activeViewTransition))).toBe(false)
+  await expect(page.getByRole('button', { name: 'Análisis', exact: true })).toHaveAttribute('aria-current', 'page')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+})
+
+test('the theme button switches instantly with reduced motion', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
+  await openApp(page)
+  await themeToggle(page).click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  await expect(page.locator('.theme-pulse')).toHaveCount(0)
+  expect(await page.evaluate(() => document.getAnimations().some(animation => animation.effect?.pseudoElement?.startsWith('::view-transition')))).toBe(false)
+})
+
 test('theme selection remains usable when local storage is blocked', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
@@ -191,9 +257,9 @@ test('theme selection remains usable when local storage is blocked', async ({ pa
     Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('Blocked', 'SecurityError') } })
   })
   await openApp(page)
-  await page.getByRole('combobox', { name: 'Tema' }).selectOption('dark')
+  await chooseTheme(page, 'dark')
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(20, 20, 21)')
-  await page.getByRole('combobox', { name: 'Tema' }).selectOption('light')
+  await chooseTheme(page, 'light')
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(244, 244, 243)')
   expect(errors).toEqual([])
 })
@@ -203,7 +269,7 @@ for (const theme of ['light', 'dark']) {
     await page.setViewportSize({ width: 1440, height: 960 })
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await openApp(page)
-    await page.getByRole('combobox', { name: 'Tema' }).selectOption(theme)
+    await chooseTheme(page, theme)
     let counts = [1, 5, 10, 15, 20]
     await page.route('**/heatmap?*', route => route.fulfill({ json: { cell: 0.5,
       bins: counts.map((count, i) => ({ cx: i + 2, cy: 4, count })),
@@ -262,7 +328,7 @@ for (const theme of ['light', 'dark']) {
     await page.setViewportSize({ width: 1440, height: 960 })
     await page.emulateMedia({ reducedMotion: 'reduce' })
     const sockets = await openApp(page)
-    await page.getByRole('combobox', { name: 'Tema' }).selectOption(theme)
+    await chooseTheme(page, theme)
     const contrast = await page.evaluate(() => {
       const probe = document.createElement('span')
       document.body.append(probe)
@@ -433,7 +499,7 @@ for (const width of [320, 390, 640]) {
     expect(bounds!.y).toBeLessThan(700)
     expect(bounds!.width / bounds!.height).toBeCloseTo(29.4 / 7.26, 1)
     await expect(page.getByRole('button', { name: 'Ver detalle' })).toBeVisible()
-    await expect(page.getByRole('combobox', { name: 'Tema' })).toBeVisible()
+    await expect(themeToggle(page)).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
     await page.screenshot({ path: `tmp/mobile-compact-${width}.png`, fullPage: true })
     await page.clock.runFor(11000)

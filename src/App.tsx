@@ -4,7 +4,7 @@ import { useStore } from './store'
 import { Workspace } from './components/Workspace'
 import { ConnectionBadge, ConnectionError, HeaderClock } from './components/TrackingView'
 import type { Page } from './types'
-import { ThemeSelect } from './components/ThemeSelect'
+import { ThemeToggle } from './components/ThemeToggle'
 
 const PAGES = [
   ['plan', 'Plano'],
@@ -54,7 +54,7 @@ export default function App() {
           </div>
           <PageNavigation page={page} onNavigate={setPage} />
         </div>
-        <div className="header-status"><ConnectionBadge /><HeaderClock /><ThemeSelect /></div>
+        <div className="header-status"><ConnectionBadge /><HeaderClock /><ThemeToggle /></div>
       </header>
       <ConnectionError />
       <Workspace page={page} onNavigate={setPage} />
