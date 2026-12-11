@@ -229,8 +229,9 @@ input[type='range'], input[type='checkbox'] { accent-color: var(--color-fg); }
 .floor-plan { display: block; flex: none; width: 100%; height: auto; margin-inline: auto; overflow: visible; }
 .map-stage[data-view='fit'] > svg { max-height: 100%; }
 .map-stage[data-view='detail'] > svg { width: var(--plan-width); max-width: none; }
-.map-dimensions { position: sticky; left: 0; margin: 0; color: var(--color-subtle); font-size: 12px; }
-.map-label { paint-order: stroke; stroke: var(--map-background); stroke-width: 3px; stroke-linejoin: round; }
+.map-label rect { fill: var(--color-panel); stroke: var(--color-line-2); }
+.map-label text { fill: var(--color-fg); font-family: var(--font-sans); }
+.map-label[data-muted] text { fill: var(--color-muted); font-weight: 500; }
 .distance-label { font: 12px var(--font-mono); }
 .tag-focus-ring { visibility: hidden; }
 .floor-plan [role='button']:focus-visible { outline: none; }

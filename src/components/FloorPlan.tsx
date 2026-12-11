@@ -37,21 +37,26 @@ function fmtAge(seconds: number) {
   return `${Math.floor(seconds / 3600)} h ${Math.floor((seconds % 3600) / 60)} min`
 }
 
-const TagLabel = memo(function TagLabel({ label, color, markerX, mapWidth, scale }: {
-  label: string; color: string; markerX: number; mapWidth: number; scale: number
+const TagLabel = memo(function TagLabel({ label, muted, markerX, mapWidth, scale }: {
+  label: string; muted: boolean; markerX: number; mapWidth: number; scale: number
 }) {
-  const ref = useRef<SVGTextElement>(null)
+  const text = useRef<SVGTextElement>(null)
+  const chip = useRef<SVGRectElement>(null)
   useLayoutEffect(() => {
-    const node = ref.current
-    if (!node) return
-    const width = node.getComputedTextLength()
-    const left = markerX + 20 * scale + width <= mapWidth - 8 * scale
-      ? markerX + 20 * scale : Math.max(8 * scale, markerX - 20 * scale - width)
-    node.setAttribute('x', String(left - markerX))
+    const node = text.current
+    if (!node || !chip.current) return
+    const pad = 8 * scale
+    const width = node.getComputedTextLength() + 2 * pad
+    const left = markerX + 18 * scale + width <= mapWidth - 8 * scale
+      ? markerX + 18 * scale : Math.max(8 * scale, markerX - 18 * scale - width)
+    chip.current.setAttribute('x', String(left - markerX))
+    chip.current.setAttribute('width', String(width))
+    node.setAttribute('x', String(left - markerX + pad))
   }, [label, markerX, mapWidth, scale])
-  return <text className="map-label" ref={ref} x={20 * scale} y={4 * scale} fill={color} fontSize={14 * scale} fontWeight={600} fontFamily="var(--font-mono)">
-    {label}
-  </text>
+  return <g className="map-label" data-muted={muted || undefined}>
+    <rect ref={chip} x={18 * scale} y={-12 * scale} height={24 * scale} width={0} rx={6 * scale} />
+    <text ref={text} x={26 * scale} y={4.5 * scale} fontSize={13 * scale} fontWeight={600}>{label}</text>
+  </g>
 })
 
 function LiveTagMarker({ pos, name, stale, now, selected, ping, tagIds, onSelect, map }: {
@@ -88,7 +93,7 @@ function LiveTagMarker({ pos, name, stale, now, selected, ping, tagIds, onSelect
       <circle r={selected ? 11.5 : 10} fill="none" stroke={q} strokeWidth={1.5} opacity={0.9} strokeDasharray={stale ? "3 3" : undefined} />
       </g>
       <TagLabel label={map.pixelWidth < 600 ? pos.tag : map.scale > 1.5 ? (stale ? `${name} · Sin actualizar` : name) : label}
-        color={color} markerX={map.x} mapWidth={map.width} scale={map.scale} />
+        muted={stale} markerX={map.x} mapWidth={map.width} scale={map.scale} />
       <title>{`${pos.tag} · (${pos.x.toFixed(2)}, ${pos.y.toFixed(2)}) m · rms ${pos.quality.toFixed(2)} m · ${pos.n_anchors} anchors`}</title>
     </g>
   )
@@ -236,7 +241,7 @@ export function FloorPlan(p: Props) {
         ))}
       </g>
 
-      {uiScale <= 1.5 && <g fill="var(--color-muted)" fontSize={12 * uiScale} fontFamily="var(--font-mono)" role="group" aria-label="Cotas del plano">
+      {TEST_LAYOUT && uiScale <= 1.5 && <g fill="var(--color-muted)" fontSize={12 * uiScale} fontFamily="var(--font-mono)" role="group" aria-label="Cotas del plano">
         <path d={`M ${X(bounds.areaMinX)} ${Y(bounds.areaMinY - 0.2)} v 12 m 0 -6 H ${X(bounds.areaMaxX)} m 0 -6 v 12`}
           fill="none" stroke="var(--map-wall)" />
         <text x={X((bounds.areaMinX + bounds.areaMaxX) / 2)} y={Y(bounds.areaMinY - 0.6)} textAnchor="middle">
