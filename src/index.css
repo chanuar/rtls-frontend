@@ -343,7 +343,6 @@ input[type='range'], input[type='checkbox'] { accent-color: var(--color-fg); }
 @media (max-width: 600px) {
   .recent-timeline, .day-lanes { --timeline-name: 72px; }
   .recent-timeline { padding: 12px; }
-  .recent-timeline .timeline-axis span:nth-child(2n):not(:last-child) { display: none; }
   .person-meta { grid-template-columns: 72px; }
   .person-meta > span:last-child { display: none; }
   .app-header { gap: 8px; padding-block: 10px; }
