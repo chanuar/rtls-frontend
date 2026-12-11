@@ -90,7 +90,7 @@ function routeThroughPassages(from: Point, fromArea: number, to: Point, toArea: 
   const step = Math.sign(toArea - fromArea)
   for (let area = fromArea; area !== toArea; area += step) {
     const door = PASSAGES_FROM_ENTRANCE[step > 0 ? area : area - 1]
-    const y = door.y + gaussian(rand) * PASSAGE_SPREAD_M
+    const y = door.y + Math.max(-2 * PASSAGE_SPREAD_M, Math.min(2 * PASSAGE_SPREAD_M, gaussian(rand) * PASSAGE_SPREAD_M))
     points.push({ x: door.x - PASSAGE_APPROACH_M * step, y }, { x: door.x + PASSAGE_APPROACH_M * step, y })
   }
   points.push(to)
@@ -105,11 +105,21 @@ function bendLongLegs(points: Point[], rand: () => number): Point[] {
     const length = Math.hypot(b.x - a.x, b.y - a.y)
     if (length >= BEND_MIN_LEG_M) {
       const bend = gaussian(rand) * BEND_SPREAD_M
-      out.push({ x: (a.x + b.x) / 2 - ((b.y - a.y) / length) * bend, y: (a.y + b.y) / 2 + ((b.x - a.x) / length) * bend })
+      const x = (a.x + b.x) / 2 - ((b.y - a.y) / length) * bend
+      const [left, right] = roomBounds(a)
+      const sameRoom = roomBounds(b)[0] === left
+      out.push({ x: sameRoom ? Math.min(right - WALL_MARGIN_M, Math.max(left + WALL_MARGIN_M, x)) : x, y: (a.y + b.y) / 2 + ((b.x - a.x) / length) * bend })
     }
     out.push(b)
   }
   return out
+}
+
+const INTERIOR_WALLS_X = [REBOTICA_DOOR.x, OFICINA_DOOR.x, ALMACEN_DOOR.x]
+
+function roomBounds(p: Point): [number, number] {
+  const right = INTERIOR_WALLS_X.findIndex(x => p.x < x)
+  return right === -1 ? [INTERIOR_WALLS_X[INTERIOR_WALLS_X.length - 1], FLOOR.depth] : [right ? INTERIOR_WALLS_X[right - 1] : 0, INTERIOR_WALLS_X[right]]
 }
 
 function chaikinSmooth(points: Point[]): Point[] {
